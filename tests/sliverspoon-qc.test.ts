@@ -1,5 +1,11 @@
+import {
+  DetectFacesCommand,
+  DetectLabelsCommand,
+  DetectModerationLabelsCommand,
+} from "@aws-sdk/client-rekognition";
 import { describe, expect, it } from "vitest";
 import { frameStats } from "@/lib/sliverspoon/frame";
+import { detectCatFacts } from "@/lib/sliverspoon/rekognition";
 import { CAT_QC, judgeCat } from "@/lib/sliverspoon/qc";
 import type { CatFacts } from "@/lib/sliverspoon/types";
 
@@ -55,5 +61,69 @@ describe("frameStats", () => {
     const stats = frameStats(rgba, 2, 1);
     expect(stats?.brightness).toBeCloseTo(50, 5);
     expect(stats?.sharpness).toBeCloseTo(50, 5);
+  });
+});
+
+describe("detectCatFacts", () => {
+  it("maps one cat box, zero faces, and a moderation hit", async () => {
+    const send = async (cmd: unknown) => {
+      if (cmd instanceof DetectLabelsCommand) {
+        return {
+          Labels: [
+            {
+              Name: "Cat",
+              Confidence: 96,
+              Instances: [{ BoundingBox: { Width: 0.5, Height: 0.4 } }],
+            },
+          ],
+        };
+      }
+      if (cmd instanceof DetectFacesCommand) return { FaceDetails: [] };
+      if (cmd instanceof DetectModerationLabelsCommand) {
+        return { ModerationLabels: [{ Name: "Explicit", Confidence: 80 }] };
+      }
+      return {};
+    };
+    const facts = await detectCatFacts(new Uint8Array([1]), { send });
+    expect(facts.catCount).toBe(1);
+    expect(facts.catConfidence).toBe(96);
+    expect(facts.boxArea).toBeCloseTo(0.2);
+    expect(facts.faceCount).toBe(0);
+    expect(facts.nsfw).toBe(true);
+    expect(facts.sharpness).toBe(0);
+    expect(facts.brightness).toBe(0);
+  });
+
+  it("counts a cat label with no box as one full-frame cat, and two boxes as two cats", async () => {
+    const bare = await detectCatFacts(new Uint8Array([1]), {
+      send: async (cmd: unknown) => {
+        if (cmd instanceof DetectLabelsCommand) {
+          return { Labels: [{ Name: "Cat", Confidence: 90, Instances: [] }] };
+        }
+        return {};
+      },
+    });
+    expect(bare.catCount).toBe(1);
+    expect(bare.boxArea).toBe(1);
+    const multi = await detectCatFacts(new Uint8Array([1]), {
+      send: async (cmd: unknown) => {
+        if (cmd instanceof DetectLabelsCommand) {
+          return {
+            Labels: [
+              {
+                Name: "Cat",
+                Confidence: 90,
+                Instances: [
+                  { BoundingBox: { Width: 0.2, Height: 0.2 } },
+                  { BoundingBox: { Width: 0.3, Height: 0.3 } },
+                ],
+              },
+            ],
+          };
+        }
+        return {};
+      },
+    });
+    expect(multi.catCount).toBe(2);
   });
 });
