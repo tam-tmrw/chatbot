@@ -187,7 +187,7 @@ function quiz(session: Session, input: TurnInput, deps: MachineDeps): TurnResult
   if (input.buttonId === "back") {
     if (session.step === "q1") session.step = "photo";
     else if (session.step === "q2") session.step = "q1";
-    else session.step = "q1";
+    else session.step = "q2";
     return view(session);
   }
   if (input.type !== "button") {

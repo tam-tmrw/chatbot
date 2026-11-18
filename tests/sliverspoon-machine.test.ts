@@ -99,11 +99,15 @@ describe("sliverspoon quiz, card, video, voucher", () => {
     const backPhoto = turn(start, { type: "button", buttonId: "back" });
     expect(backPhoto.session.step).toBe("photo");
     expect(backPhoto.session.fields.photoBase64).toBe("abc");
-    const q2 = turn(turn(start, { type: "button", buttonId: "q1_easy" }).session, {
+    const onQ3 = turn(turn(start, { type: "button", buttonId: "q1_easy" }).session, {
       type: "button",
       buttonId: "q2_salmon",
     }).session;
-    const backQ1 = turn(q2, { type: "button", buttonId: "back" });
+    const backQ2 = turn(onQ3, { type: "button", buttonId: "back" });
+    expect(backQ2.session.step).toBe("q2");
+    expect(backQ2.session.fields.q1).toBe("easy");
+    expect(backQ2.session.fields.q2).toBe("salmon");
+    const backQ1 = turn(backQ2.session, { type: "button", buttonId: "back" });
     expect(backQ1.session.step).toBe("q1");
     expect(backQ1.session.fields.q1).toBe("easy");
     expect(backQ1.session.fields.q2).toBe("salmon");
