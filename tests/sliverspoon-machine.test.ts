@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTurn, freshSession, type MachineDeps } from "@/lib/sliverspoon/machine";
+import { applyTurn, freshSession, settle, type MachineDeps } from "@/lib/sliverspoon/machine";
 import type { Session, TurnInput } from "@/lib/sliverspoon/types";
 
 function deps(over: Partial<MachineDeps> = {}): MachineDeps {
@@ -78,5 +78,129 @@ describe("sliverspoon machine through photo", () => {
     expect(ok.session.step).toBe("q1");
     expect(ok.session.fields.photoBase64).toBe("abc");
     expect(ok.session.fields.photoMime).toBe("image/png");
+  });
+});
+
+function toQuiz(): Session {
+  return turn(toPhoto(), {
+    type: "image",
+    qc: { ok: true },
+    imageBase64: "abc",
+    mime: "image/png",
+  }).session;
+}
+
+describe("sliverspoon quiz, card, video, voucher", () => {
+  it("ignores typed quiz answers and keeps answers when going back", () => {
+    const start = toQuiz();
+    const typed = turn(start, { type: "text", text: "easy" });
+    expect(typed.session.step).toBe("q1");
+    expect(typed.messages[0]).toMatch(/Tap one of the cards/);
+    const backPhoto = turn(start, { type: "button", buttonId: "back" });
+    expect(backPhoto.session.step).toBe("photo");
+    expect(backPhoto.session.fields.photoBase64).toBe("abc");
+    const q2 = turn(turn(start, { type: "button", buttonId: "q1_easy" }).session, {
+      type: "button",
+      buttonId: "q2_salmon",
+    }).session;
+    const backQ1 = turn(q2, { type: "button", buttonId: "back" });
+    expect(backQ1.session.step).toBe("q1");
+    expect(backQ1.session.fields.q1).toBe("easy");
+    expect(backQ1.session.fields.q2).toBe("salmon");
+  });
+
+  it("shows the salmon packshot when that URL is set", () => {
+    let s = toQuiz();
+    s = turn(s, { type: "button", buttonId: "q1_easy" }).session;
+    const q2 = turn(s, { type: "button", buttonId: "q2_salmon" });
+    expect(q2.packshotUrl).toBe("https://example.com/salmon.jpg");
+    expect(q2.messages.join("\n")).toContain("Freeze-Dried Salmon");
+    const noShot = turn(s, { type: "button", buttonId: "q2_chicken" }, deps({ packshotChicken: null }));
+    expect(noShot.packshotUrl).toBeNull();
+    expect(noShot.session.step).toBe("q3");
+  });
+
+  it("composes the card and picks the injected video", () => {
+    let s = toQuiz();
+    s = turn(s, { type: "button", buttonId: "q1_easy" }).session;
+    s = turn(s, { type: "button", buttonId: "q2_salmon" }).session;
+    const card = turn(
+      s,
+      { type: "button", buttonId: "q3_hungry" },
+      deps({ pickVideo: (urls) => urls[1] ?? "" }),
+    );
+    expect(card.session.step).toBe("rendering");
+    expect(card.session.fields.videoUrl).toBe("https://example.com/b.mp4");
+    expect(card.session.readyAt).toBe(1_700_000_000_000 + 4000);
+    const text = card.messages.join("\n");
+    expect(text).toContain("Tonight's guest: MochiTheLong");
+    expect(text).toContain("Personality: Easygoing Diner");
+    expect(text).toContain("Signature dish: Freeze-Dried Salmon");
+    expect(text).toContain("Finishes in seconds");
+    expect(text).toContain("Setting: Cozy countryside");
+    expect(card.photoUrl).toBe("data:image/png;base64,abc");
+    const waiting = settle(card.session, deps());
+    expect(waiting.messages).toEqual([]);
+    expect(waiting.session.step).toBe("rendering");
+    const ready = settle(card.session, deps({ now: () => 1_700_000_000_000 + 4000 }));
+    expect(ready.session.step).toBe("video");
+    expect(ready.videoUrl).toBe("https://example.com/b.mp4");
+    expect(ready.buttons.map((b) => b.id)).toEqual([
+      "download",
+      "share",
+      "buy",
+      "to_voucher",
+      "restart",
+    ]);
+  });
+
+  it("still shows the card when the video pool is empty", () => {
+    let s = toQuiz();
+    s = turn(s, { type: "button", buttonId: "q1_selective" }).session;
+    s = turn(s, { type: "button", buttonId: "q2_chicken" }).session;
+    const card = turn(s, { type: "button", buttonId: "q3_grazer" }, deps({ videoUrls: [] }));
+    expect(card.messages.join("\n")).toContain("Selective Foodie");
+    expect(card.messages.join("\n")).toContain("Chic French bistro");
+    expect(card.messages.join("\n")).toContain("Little bites all day");
+    const ready = settle(card.session, deps({ videoUrls: [], now: () => 1_700_000_000_000 + 4000 }));
+    expect(ready.session.step).toBe("video");
+    expect(ready.messages.join(" ")).toMatch(/film isn't ready/i);
+    expect(ready.buttons.map((b) => b.id)).toEqual(["restart"]);
+  });
+
+  it("re-asks for a voucher until contact and the tick both exist, and does not grow a lead", () => {
+    let s = toQuiz();
+    s = turn(s, { type: "button", buttonId: "q1_picky" }).session;
+    s = turn(s, { type: "button", buttonId: "q2_chicken" }).session;
+    s = turn(s, { type: "button", buttonId: "q3_slow" }).session;
+    s = settle(s, deps({ now: () => 1_700_000_000_000 + 4000 })).session;
+    const voucher = turn(s, { type: "button", buttonId: "to_voucher" }).session;
+    expect(voucher.step).toBe("voucher");
+    const junk = turn(voucher, { type: "text", text: "hello" });
+    expect(junk.session.step).toBe("voucher");
+    expect(junk.session.fields.contact).toBeNull();
+    const ticked = turn(voucher, { type: "button", buttonId: "voucher_yes" });
+    expect(ticked.session.step).toBe("voucher");
+    expect(ticked.messages.join(" ")).toMatch(/phone number or email/i);
+    const emailed = turn(voucher, { type: "text", text: "chef@example.com" }).session;
+    expect(emailed.fields.contact).toBe("chef@example.com");
+    expect(emailed.step).toBe("voucher");
+    const done = turn(emailed, { type: "button", buttonId: "voucher_yes" });
+    expect(done.session.step).toBe("done");
+    expect(done.messages.join(" ")).toContain("DEMO-CHEF");
+    expect(done.session).not.toHaveProperty("lead");
+    const phoneSession = turn(voucher, { type: "text", text: "0901234567" }).session;
+    expect(phoneSession.fields.contact).toBe("0901234567");
+    expect(turn(phoneSession, { type: "button", buttonId: "voucher_yes" }).session.step).toBe("done");
+  });
+
+  it("asks to restart by returning restart true", () => {
+    let s = toQuiz();
+    s = turn(s, { type: "button", buttonId: "q1_picky" }).session;
+    s = turn(s, { type: "button", buttonId: "q2_chicken" }).session;
+    s = turn(s, { type: "button", buttonId: "q3_slow" }).session;
+    s = settle(s, deps({ now: () => 1_700_000_000_000 + 4000 })).session;
+    const out = turn(s, { type: "button", buttonId: "restart" });
+    expect(out.restart).toBe(true);
   });
 });
