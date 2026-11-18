@@ -7,6 +7,7 @@ import type { DemoId } from "@/lib/demo-access";
 const LABELS: Record<DemoId, string> = {
   hyundai: "Hyundai · Minh",
   huggies: "Huggies",
+  sliverspoon: "AI Chef's Table",
 };
 
 export function DemoGate({ demo }: { demo: DemoId }) {
