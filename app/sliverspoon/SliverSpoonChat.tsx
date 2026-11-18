@@ -104,7 +104,7 @@ export function SliverSpoonChat() {
   return (
     <div className="chat-shell">
       <header className="chat-header">
-        <h1>AI Chef's Table</h1>
+        <h1>AI Chef&apos;s Table</h1>
       </header>
       <div className="chat-thread" ref={threadRef}>
         {bubbles.map((bubble, i) => (
