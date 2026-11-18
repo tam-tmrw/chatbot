@@ -148,6 +148,7 @@ describe("sliverspoon quiz, card, video, voucher", () => {
     expect(waiting.session.step).toBe("rendering");
     const ready = settle(card.session, deps({ now: () => 1_700_000_000_000 + 4000 }));
     expect(ready.session.step).toBe("video");
+    expect(ready.photoUrl).toBeNull();
     expect(ready.videoUrl).toBe("https://example.com/b.mp4");
     expect(ready.buttons.map((b) => b.id)).toEqual([
       "download",
@@ -168,6 +169,7 @@ describe("sliverspoon quiz, card, video, voucher", () => {
     expect(card.messages.join("\n")).toContain("Little bites all day");
     const ready = settle(card.session, deps({ videoUrls: [], now: () => 1_700_000_000_000 + 4000 }));
     expect(ready.session.step).toBe("video");
+    expect(ready.photoUrl).toBeNull();
     expect(ready.messages.join(" ")).toMatch(/film isn't ready/i);
     expect(ready.buttons.map((b) => b.id)).toEqual(["restart"]);
   });

@@ -113,13 +113,11 @@ export function settle(inputSession: Session, deps: MachineDeps): TurnResult {
     return view(session, {
       messages: ["The film isn't ready yet."],
       buttons: [{ id: "restart", label: "Try another cat" }],
-      photoUrl: photoDataUrl(session),
     });
   }
   return view(session, {
     messages: ["Your 6-second table is ready."],
     buttons: videoButtons(session),
-    photoUrl: photoDataUrl(session),
     videoUrl: session.fields.videoUrl,
   });
 }
