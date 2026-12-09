@@ -37,8 +37,7 @@ function cleanAssistantText(
   if (step === "gender") {
     return "Bé nhà mình là bé trai hay bé gái ạ?";
   }
-  if (step === "age_range") return "Bé đang ở độ tuổi nào ạ? Chọn mức gần đúng giúp mình nhé.";
-  if (step === "hobby") return "Bé thích gì nhất? Chọn 1 sở thích để mình chọn kiểu video cho hợp nhé.";
+  if (step === "phone") return "Ba mẹ cho mình số điện thoại (SĐT) nhé.";
   if (step === "confirm" && text.includes("Mình tóm tắt")) return "Mình tóm tắt lại cho ba mẹ kiểm tra nhé:";
   if (step === "welcome") return text;
   return text;
@@ -47,7 +46,7 @@ function cleanAssistantText(
 function summaryRows(text: string): Array<{ label: string; value: string }> {
   const rows: Array<{ label: string; value: string }> = [];
   for (const line of text.split("\n")) {
-    const m = line.match(/^(Tên|Tên trên video|Giới tính|Độ tuổi|Sở thích|Ảnh):\s*(.*)$/);
+    const m = line.match(/^(Tên|SĐT|Giới tính|Ảnh):\s*(.*)$/);
     if (m) rows.push({ label: m[1], value: m[2] || "—" });
   }
   return rows;
@@ -279,7 +278,7 @@ export function HuggiesChat() {
   const choiceGrid =
     channel === "messenger" &&
     mode === "flow" &&
-    (step === "hobby" || step === "age_range" || step === "gender" || step === "consent");
+    (step === "gender" || step === "consent");
   const showChips = channel === "messenger" && buttons.length > 0;
   // Guide uses composer camera click like Flow/Zalo — dropzone only for Messenger mock.
   const showDropzone = step === "photo" && channel === "messenger";

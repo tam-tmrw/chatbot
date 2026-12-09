@@ -12,21 +12,11 @@ import {
 } from "@/lib/huggies/checklist";
 import { qcUserCopy } from "@/lib/huggies/copy";
 import { applyTurn, startVideoJob, type MachineDeps } from "@/lib/huggies/machine";
-import type {
-  AgeRange,
-  Gender,
-  HobbyId,
-  Session,
-  TurnInput,
-  TurnResult,
-} from "@/lib/huggies/types";
+import type { Gender, Session, TurnInput, TurnResult } from "@/lib/huggies/types";
 import {
-  HOBBIES,
   isAffirmative,
-  parseAgeToken,
   parseBabyName,
-  parseDisplayName,
-  parseHobbyToken,
+  parsePhoneVn,
 } from "@/lib/huggies/validate";
 import { parseGenderInput } from "@/lib/huggies/gender";
 
@@ -35,10 +25,8 @@ export type GuideLlmResult = {
   fields?: {
     consent?: boolean;
     babyName?: string | null;
-    displayName?: string | null;
+    phone?: string | null;
     gender?: Gender | null;
-    ageRange?: AgeRange | null;
-    hobby?: HobbyId | null;
   };
   exit?: boolean;
   readyForPhoto?: boolean;
@@ -79,45 +67,10 @@ function syncGuideStep(session: Session): void {
   const f = session.fields;
   if (!f.consent) session.step = "consent";
   else if (!f.babyName) session.step = "baby_name";
-  else if (!f.displayName) session.step = "display_name";
+  else if (!f.phone) session.step = "phone";
   else if (!f.gender) session.step = "gender";
-  else if (!f.ageRange) session.step = "age_range";
-  else if (!f.hobby) session.step = "hobby";
   else if (!f.photoOk) session.step = "photo";
   else session.step = "confirm";
-}
-
-const HOBBY_ALIASES: Record<HobbyId, string[]> = {
-  cars: ["xe", "xe hoi", "oto", "o to", "car", "cars"],
-  animals: ["dong vat", "cho", "meo", "ga", "thu", "cun", "cuni", "animal", "animals"],
-  music: ["am nhac", "nhac", "hat", "music"],
-  dance: ["nhay", "nhay mua", "dance"],
-  sports: ["the thao", "bong", "sport", "sports"],
-  princess: ["cong chua", "co tich", "princess", "co-tich"],
-  space: ["vu tru", "space", "phi thuyen"],
-  art: ["ve", "sang tao", "ve tranh", "art"],
-  toys: ["do choi", "toy", "toys"],
-  nature: ["thien nhien", "cay", "hoa", "nature"],
-};
-
-function matchHobby(foldedUser: string): HobbyId | null {
-  const t = foldedUser.trim();
-  if (!t) return null;
-  for (const h of HOBBIES) {
-    const label = foldVn(h.label);
-    if (t === h.id || t === label) return h.id;
-    if (t.length >= 3 && (label.includes(t) || t.includes(label))) return h.id;
-    const parts = label.split(/\s*\/\s*|\s+/).filter((p) => p.length >= 3);
-    if (parts.some((p) => t === p || (t.length >= 3 && (t.includes(p) || p.includes(t))))) {
-      return h.id;
-    }
-    const aliases = HOBBY_ALIASES[h.id] ?? [];
-    // Short aliases (cho/ga/ve) — exact or word-boundary only.
-    if (aliases.some((a) => t === a || (a.length >= 3 && (t.includes(a) || a.includes(t))))) {
-      return h.id;
-    }
-  }
-  return null;
 }
 
 /** Deterministic field fill from user text — Guide must work when LLM times out. */
@@ -145,80 +98,17 @@ function applyGuideHeuristics(session: Session, userText: string): boolean {
         changed = true;
       }
     }
-  } else if (!f.displayName) {
-    const keepName =
-      isAffirmative(userText) ||
-      /\b(giu ten|giu nguyen|dung ten|xai ten|ten nay|de nguyen|giu luon)\b/.test(t);
-    if (keepName) {
-      const n = parseDisplayName(f.babyName.replace(/\s+/g, "").slice(0, 12));
-      if (n) {
-        f.displayName = n;
-        changed = true;
-      }
-    } else {
-      const squeezed = userText.replace(/\s+/g, "").slice(0, 12);
-      const n = parseDisplayName(squeezed) ?? parseDisplayName(userText.trim());
-      if (n) {
-        f.displayName = n;
-        changed = true;
-      }
+  } else if (!f.phone) {
+    const phone = parsePhoneVn(userText);
+    if (phone) {
+      f.phone = phone;
+      changed = true;
     }
   } else if (!f.gender) {
     const gender = parseGenderInput(userText);
     if (gender) {
       f.gender = gender;
       changed = true;
-    }
-  } else if (!f.ageRange) {
-    // Natural ages first (1.5 / tuổi rưỡi / 18 tháng) — menu tokens 1–4 are fallback.
-    // Ranges before "N tuổi" so "1-2 tuổi" isn't read as trailing "2 tuổi" → 2–3.
-    const assignYears = (years: number) => {
-      if (years < 1) f.ageRange = "<1";
-      else if (years < 2) f.ageRange = "1-2";
-      else if (years < 3) f.ageRange = "2-3";
-      else f.ageRange = ">3";
-      changed = true;
-    };
-    const decimalOnly = userText.trim().match(/^(\d+)[.,](\d+)$/);
-    const withTuoi =
-      t.match(/(?:^|[^0-9~\-])(\d+(?:[.,]\d+)?)\s*tuoi\b/) ??
-      t.match(/\btuoi\s*(\d+(?:[.,]\d+)?)\b/);
-    if (/\b(tuoi\s*ruoi|ruoi\s*tuoi|1\s*tuoi\s*ruoi|18\s*thang)\b/.test(t)) {
-      assignYears(1.5);
-    } else if (/\b(duoi\s*1|so sinh|newborn)\b/.test(t) || t.includes("<1")) {
-      f.ageRange = "<1";
-      changed = true;
-    } else if (/\b(1\s*[-~]\s*2|1\s*den\s*2|1\s*toi\s*2)\b/.test(t)) {
-      f.ageRange = "1-2";
-      changed = true;
-    } else if (/\b(2\s*[-~]\s*3|2\s*den\s*3|2\s*toi\s*3)\b/.test(t)) {
-      f.ageRange = "2-3";
-      changed = true;
-    } else if (/\b(tren\s*3|hon\s*3)\b/.test(t) || t.includes(">3")) {
-      f.ageRange = ">3";
-      changed = true;
-    } else if (decimalOnly) {
-      assignYears(Number(`${decimalOnly[1]}.${decimalOnly[2]}`));
-    } else if (withTuoi) {
-      assignYears(Number(String(withTuoi[1]).replace(",", ".")));
-    } else {
-      const fromToken = parseAgeToken(userText);
-      if (fromToken) {
-        f.ageRange = fromToken;
-        changed = true;
-      }
-    }
-  } else if (!f.hobby) {
-    const fromToken = parseHobbyToken(userText);
-    if (fromToken) {
-      f.hobby = fromToken;
-      changed = true;
-    } else {
-      const hit = matchHobby(t);
-      if (hit) {
-        f.hobby = hit;
-        changed = true;
-      }
     }
   }
 
@@ -242,26 +132,12 @@ function mergeGuideFields(
     const n = parseBabyName(raw.babyName);
     if (n) f.babyName = n;
   }
-  if (typeof raw?.displayName === "string") {
-    const n = parseDisplayName(raw.displayName);
-    if (n) f.displayName = n;
-  } else if (f.babyName && isAffirmative(userText) && !f.displayName) {
-    const n = parseDisplayName(f.babyName.replace(/\s+/g, "").slice(0, 12));
-    if (n) f.displayName = n;
+  if (typeof raw?.phone === "string") {
+    const phone = parsePhoneVn(raw.phone);
+    if (phone) f.phone = phone;
   }
   if (raw?.gender === "boy" || raw?.gender === "girl") {
     f.gender = raw.gender;
-  }
-  if (
-    raw?.ageRange === "<1" ||
-    raw?.ageRange === "1-2" ||
-    raw?.ageRange === "2-3" ||
-    raw?.ageRange === ">3"
-  ) {
-    f.ageRange = raw.ageRange;
-  }
-  if (typeof raw?.hobby === "string" && HOBBIES.some((h) => h.id === raw.hobby)) {
-    f.hobby = raw.hobby as HobbyId;
   }
   // Always try user text too — LLM may return empty fields.
   applyGuideHeuristics(session, userText);
@@ -282,7 +158,7 @@ function advanceAfterHeuristics(session: Session, deps: GuideDeps): TurnResult {
 }
 
 function systemPrompt(session: Session, termsUrl: string): string {
-  return `Bạn là trợ lý Huggies (tiếng Việt, thân thiện). Thu thập: consent, babyName, displayName (≤12, không space), gender, ageRange, hobby rồi ảnh (UI riêng), rồi confirm tạo video.
+  return `Bạn là trợ lý Huggies (tiếng Việt, thân thiện). Thu thập: consent, babyName, phone, gender rồi ảnh (UI riêng), rồi confirm tạo video.
 Trả ĐÚNG một JSON: { "reply": string, "fields": {...}|{}, "exit": boolean, "readyForPhoto": boolean, "confirm": boolean }.
 CẤM tiếng Anh trong reply. Không bịa field. Nếu user muốn dừng → exit=true.
 Khi đủ field text → readyForPhoto=true. Khi đã có ảnh và user đồng ý tạo → confirm=true.

@@ -52,10 +52,8 @@ describe("gender video pool", () => {
       consent: true,
       consentAt: "t",
       babyName: "Na",
-      displayName: "Na",
+      phone: "0901234567",
       gender: "girl",
-      ageRange: "1-2",
-      hobby: "animals",
       photoOk: true,
     };
     s.step = "confirm";

@@ -2,12 +2,10 @@ import { foldVn } from "@/lib/conversation/flow";
 import { ackFor, gentleHint, promptFor, qcUserCopy } from "@/lib/huggies/copy";
 import { parseGenderInput } from "@/lib/huggies/gender";
 import type {
-  AgeRange,
   DemoChannel,
   DemoMode,
   Extracted,
   Gender,
-  HobbyId,
   QcReason,
   Scenario,
   Session,
@@ -16,12 +14,9 @@ import type {
   TurnResult,
 } from "@/lib/huggies/types";
 import {
-  HOBBIES,
   isAffirmative,
-  parseAgeToken,
   parseBabyName,
-  parseDisplayName,
-  parseHobbyToken,
+  parsePhoneVn,
 } from "@/lib/huggies/validate";
 
 export const FAKE_REASONS: QcReason[] = [
@@ -66,14 +61,7 @@ export function videoPoolForGender(
   return [...(deps.videoUrlsBoy ?? []), ...(deps.videoUrlsGirl ?? [])];
 }
 
-const COLLECT: StepId[] = [
-  "baby_name",
-  "display_name",
-  "gender",
-  "age_range",
-  "hobby",
-  "confirm",
-];
+const COLLECT: StepId[] = ["baby_name", "phone", "gender", "confirm"];
 
 export function freshSession(input: {
   id: string;
@@ -96,10 +84,8 @@ export function freshSession(input: {
       consentAt: null,
       termsVersion: input.termsVersion,
       babyName: null,
-      displayName: null,
+      phone: null,
       gender: null,
-      ageRange: null,
-      hobby: null,
       photoOk: false,
     },
     photoFails: 0,
@@ -114,10 +100,8 @@ function nextIncomplete(session: Session): StepId {
   const f = session.fields;
   if (!f.consent) return "consent";
   if (!f.babyName) return "baby_name";
-  if (!f.displayName) return "display_name";
+  if (!f.phone) return "phone";
   if (!f.gender) return "gender";
-  if (!f.ageRange) return "age_range";
-  if (!f.hobby) return "hobby";
   if (!f.photoOk) return "photo";
   return "confirm";
 }
@@ -158,15 +142,13 @@ function go(session: Session, linear: StepId) {
 
 const STEP_FIELD: Partial<Record<StepId, keyof Session["fields"]>> = {
   baby_name: "babyName",
-  display_name: "displayName",
+  phone: "phone",
   gender: "gender",
-  age_range: "ageRange",
-  hobby: "hobby",
 };
 
 function mayOverwriteField(
   session: Session,
-  field: "babyName" | "displayName" | "gender" | "ageRange" | "hobby",
+  field: "babyName" | "phone" | "gender",
 ): boolean {
   if (STEP_FIELD[session.step] === field) return true;
   const current = session.fields[field];
@@ -182,10 +164,10 @@ function applyExtracted(session: Session, extracted: Extracted): boolean {
       applied = true;
     }
   }
-  if (extracted.displayName && mayOverwriteField(session, "displayName")) {
-    const name = parseDisplayName(extracted.displayName);
-    if (name) {
-      session.fields.displayName = name;
+  if (extracted.phone && mayOverwriteField(session, "phone")) {
+    const phone = parsePhoneVn(extracted.phone);
+    if (phone) {
+      session.fields.phone = phone;
       applied = true;
     }
   }
@@ -194,24 +176,6 @@ function applyExtracted(session: Session, extracted: Extracted): boolean {
     mayOverwriteField(session, "gender")
   ) {
     session.fields.gender = extracted.gender;
-    applied = true;
-  }
-  if (
-    (extracted.ageRange === "<1" ||
-      extracted.ageRange === "1-2" ||
-      extracted.ageRange === "2-3" ||
-      extracted.ageRange === ">3") &&
-    mayOverwriteField(session, "ageRange")
-  ) {
-    session.fields.ageRange = extracted.ageRange;
-    applied = true;
-  }
-  if (
-    extracted.hobby &&
-    HOBBIES.some((h) => h.id === extracted.hobby) &&
-    mayOverwriteField(session, "hobby")
-  ) {
-    session.fields.hobby = extracted.hobby;
     applied = true;
   }
   return applied;
@@ -228,7 +192,7 @@ export function startVideoJob(session: Session, deps: MachineDeps): TurnResult {
     session.job = {
       id: deps.newJobId(),
       status: "processing",
-      templateId: `tpl_${session.fields.hobby}_v1`,
+      templateId: "tpl_tet_v1",
       videoUrl: null,
       previewUrl: null,
       errorCode: null,
@@ -268,18 +232,6 @@ function failPhoto(session: Session, reason: QcReason): TurnResult {
 
 function genderOf(input: TurnInput): Gender | null {
   return parseGenderInput(input.buttonId) ?? parseGenderInput(input.text);
-}
-
-function ageOf(input: TurnInput): AgeRange | null {
-  if (input.buttonId?.startsWith("age_")) return parseAgeToken(input.buttonId.slice(4));
-  return parseAgeToken(input.text ?? "");
-}
-
-function hobbyOf(input: TurnInput): HobbyId | null {
-  if (input.buttonId && HOBBIES.some((h) => h.id === input.buttonId)) {
-    return input.buttonId as HobbyId;
-  }
-  return parseHobbyToken(input.text ?? "");
 }
 
 function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): TurnResult {
@@ -343,31 +295,17 @@ function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): Turn
       }
       const from = session.step;
       session.fields.babyName = name;
-      go(session, "display_name");
+      go(session, "phone");
       return advanceView(session, from);
     }
-    case "display_name": {
-      const squeezed = (session.fields.babyName ?? "").replace(/\s+/g, "").slice(0, 12);
-      const keep =
-        (input.buttonId === "keep" ||
-          t === "1" ||
-          t === "giu" ||
-          t === "giu ten nay" ||
-          isAffirmative(input.text ?? "")) &&
-        squeezed.length >= 2;
-      if (keep) {
-        const from = session.step;
-        session.fields.displayName = squeezed;
-        go(session, "gender");
-        return advanceView(session, from);
-      }
-      const name = parseDisplayName(input.text ?? "");
-      if (!name) {
-        return view(session, { messages: [gentleHint("display_name")] });
+    case "phone": {
+      const phone = parsePhoneVn(input.text ?? "");
+      if (!phone) {
+        return view(session, { messages: [gentleHint("phone")] });
       }
       {
         const from = session.step;
-        session.fields.displayName = name;
+        session.fields.phone = phone;
         go(session, "gender");
         return advanceView(session, from);
       }
@@ -380,30 +318,6 @@ function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): Turn
       {
         const from = session.step;
         session.fields.gender = gender;
-        go(session, "age_range");
-        return advanceView(session, from);
-      }
-    }
-    case "age_range": {
-      const age = ageOf(input);
-      if (!age) {
-        return view(session, { messages: [gentleHint("age_range")] });
-      }
-      {
-        const from = session.step;
-        session.fields.ageRange = age;
-        go(session, "hobby");
-        return advanceView(session, from);
-      }
-    }
-    case "hobby": {
-      const hobby = hobbyOf(input);
-      if (!hobby) {
-        return view(session, { messages: [gentleHint("hobby")] });
-      }
-      {
-        const from = session.step;
-        session.fields.hobby = hobby;
         go(session, "photo");
         return advanceView(session, from);
       }
@@ -434,18 +348,14 @@ function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): Turn
     case "confirm": {
       const editTo: Record<string, StepId> = {
         edit_name: "baby_name",
-        edit_display: "display_name",
+        edit_phone: "phone",
         edit_gender: "gender",
-        edit_age: "age_range",
-        edit_hobby: "hobby",
       };
       if (session.editMenu) {
         const byNum: Record<string, string> = {
           "1": "edit_name",
-          "2": "edit_display",
+          "2": "edit_phone",
           "3": "edit_gender",
-          "4": "edit_age",
-          "5": "edit_hobby",
         };
         const pick = input.buttonId ?? byNum[t];
         if (pick && editTo[pick]) {
@@ -515,18 +425,18 @@ function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): Turn
 /** Skip LLM when the typed answer already fits the current step (faster + no timeout flake). */
 function skipAiFor(step: StepId, text: string): boolean {
   const t = text.trim();
-  if (step === "display_name" && isAffirmative(t)) return true;
   if (step === "confirm" && (isAffirmative(t) || /^\d{1,2}$/.test(t))) return true;
-  if (step === "gender" || step === "age_range" || step === "hobby" || step === "confirm") {
+  if (step === "gender" || step === "confirm") {
     return /^\d{1,2}$/.test(t);
   }
-  if (step === "baby_name" || step === "display_name") {
+  if (step === "phone") {
+    return parsePhoneVn(t) != null;
+  }
+  if (step === "baby_name") {
     if (/,| và /i.test(t)) return false;
     const words = t.split(/\s+/).filter(Boolean);
     if (words.length > 2) return false;
-    return step === "baby_name"
-      ? parseBabyName(t) != null
-      : parseDisplayName(t) != null;
+    return parseBabyName(t) != null;
   }
   return false;
 }

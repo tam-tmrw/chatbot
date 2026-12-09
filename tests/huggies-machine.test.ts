@@ -5,7 +5,7 @@ import {
   settle,
   type MachineDeps,
 } from "@/lib/huggies/machine";
-import type { Session, TurnInput } from "@/lib/huggies/types";
+import type { Session } from "@/lib/huggies/types";
 
 function deps(over: Partial<MachineDeps> = {}): MachineDeps {
   return {
@@ -33,7 +33,7 @@ async function toConfirm() {
     termsVersion: "huggies-video-2026-11",
   });
   const rigid = deps({ extract: undefined });
-  for (const text of ["1", "1", "Bin", "Bin", "1", "2", "1"]) {
+  for (const text of ["1", "1", "Bin", "0901234567", "1"]) {
     s = (await say(s, text, rigid)).session;
   }
   const photo = await applyTurn(
@@ -49,15 +49,15 @@ describe("huggies machine", () => {
   it("walks flow rigid path from welcome to confirm with numbers", async () => {
     const session = await toConfirm();
     expect(session.fields.babyName).toBe("Bin");
+    expect(session.fields.phone).toBe("0901234567");
     expect(session.fields.gender).toBe("boy");
-    expect(session.fields.hobby).toBe("cars");
     expect(session.fields.photoOk).toBe(true);
   });
 
-  it("does not overwrite babyName on display_name when extract mislabels", async () => {
+  it("does not overwrite babyName on phone when extract mislabels", async () => {
     const extract = vi.fn(async () => ({
       babyName: "Wrong",
-      displayName: "Bin",
+      phone: "0909999888",
     }));
     let s = freshSession({
       id: "s1",
@@ -68,21 +68,16 @@ describe("huggies machine", () => {
     s = (await say(s, "1")).session;
     s = (await say(s, "1")).session;
     s.fields.babyName = "Bé Bình";
-    s.step = "display_name";
-    const out = await applyTurn(
-      s,
-      { type: "text", text: "Bin" },
-      deps({ extract }),
-    );
+    s.step = "phone";
+    const out = await applyTurn(s, { type: "text", text: "sai số" }, deps({ extract }));
     expect(out.session.fields.babyName).toBe("Bé Bình");
-    expect(out.session.fields.displayName).toBe("Bin");
+    expect(out.session.fields.phone).toBe("0909999888");
   });
 
   it("jumps to the next missing field when extract fills several", async () => {
     const extract = vi.fn(async () => ({
       babyName: "Bin",
       gender: "boy" as const,
-      hobby: "cars" as const,
       reply: "dạ",
     }));
     let s = freshSession({
@@ -98,8 +93,8 @@ describe("huggies machine", () => {
       { type: "text", text: "bé tên Bin, con trai, thích xe" },
       deps({ extract }),
     );
-    expect(out.session.step).toBe("display_name");
-    expect(out.session.fields.hobby).toBe("cars");
+    expect(out.session.step).toBe("phone");
+    expect(out.session.fields.gender).toBe("boy");
     expect(out.messages.join(" ")).not.toContain("dạ");
   });
 
@@ -142,10 +137,10 @@ describe("huggies machine", () => {
     const out = await applyTurn(s, { type: "text", text: "Téo" }, deps({ extract }));
     expect(extract).not.toHaveBeenCalled();
     expect(out.session.fields.babyName).toBe("Téo");
-    expect(out.session.step).toBe("display_name");
+    expect(out.session.step).toBe("phone");
   });
 
-  it("treats oke nha / đồng ý as keep on display_name without re-asking", async () => {
+  it("accepts VN phone on phone step without LLM", async () => {
     const extract = vi.fn(async () => {
       throw new Error("should not run");
     });
@@ -158,13 +153,15 @@ describe("huggies machine", () => {
     s = (await say(s, "1")).session;
     s = (await say(s, "1")).session;
     s = (await say(s, "Tủn")).session;
-    expect(s.step).toBe("display_name");
-    const out = await applyTurn(s, { type: "text", text: "oke nha" }, deps({ extract }));
+    expect(s.step).toBe("phone");
+    const out = await applyTurn(
+      s,
+      { type: "text", text: "+84 901 234 567" },
+      deps({ extract }),
+    );
     expect(extract).not.toHaveBeenCalled();
-    expect(out.session.fields.displayName).toBe("Tủn");
+    expect(out.session.fields.phone).toBe("0901234567");
     expect(out.session.step).toBe("gender");
-    expect(out.messages.join(" ")).toMatch(/Tủn/);
-    expect(out.messages.join(" ")).not.toMatch(/Vui lòng cho mình biết tên bé/i);
   });
 
   it("creates one job and one stable video url", async () => {
@@ -223,7 +220,7 @@ describe("huggies machine", () => {
       mode: "flow",
       termsVersion: "huggies-video-2026-11",
     });
-    for (const text of ["1", "1", "Bin", "Bin", "1", "2", "1"]) {
+    for (const text of ["1", "1", "Bin", "0901234567", "1"]) {
       s = (await say(s, text)).session;
     }
     expect(s.step).toBe("photo");
@@ -246,7 +243,7 @@ describe("huggies machine", () => {
       mode: "flow",
       termsVersion: "huggies-video-2026-11",
     });
-    for (const text of ["1", "1", "Bin", "Bin", "1", "2", "1"]) {
+    for (const text of ["1", "1", "Bin", "0901234567", "1"]) {
       s = (await say(s, text)).session;
     }
     const aws = await applyTurn(s, { type: "image", qc: { awsError: true } }, deps());

@@ -1,15 +1,16 @@
+import type { FortuneId } from "@/lib/huggies/fortunes";
+
 export type StepId =
   | "welcome"
   | "consent"
   | "baby_name"
-  | "display_name"
+  | "phone"
   | "gender"
-  | "age_range"
-  | "hobby"
   | "photo"
   | "confirm"
   | "processing"
   | "result"
+  | "conversion"
   | "error"
   | "cs"
   | "end";
@@ -64,10 +65,8 @@ export type Fields = {
   consentAt: string | null;
   termsVersion: string;
   babyName: string | null;
-  displayName: string | null;
+  phone: string | null;
   gender: Gender | null;
-  ageRange: AgeRange | null;
-  hobby: HobbyId | null;
   photoOk: boolean;
 };
 
@@ -83,6 +82,7 @@ export type Job = {
   announced: boolean;
   /** Gender frozen at confirm — settle picks boy/girl pool from this. */
   genderSnap?: Gender | null;
+  fortuneId?: FortuneId | null;
 };
 
 export type Session = {
@@ -116,10 +116,8 @@ export type TurnInput = {
 
 export type Extracted = {
   babyName?: string | null;
-  displayName?: string | null;
+  phone?: string | null;
   gender?: Gender | null;
-  ageRange?: AgeRange | null;
-  hobby?: HobbyId | null;
   confirm?: boolean;
   reply?: string | null;
 };

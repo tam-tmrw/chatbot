@@ -23,10 +23,8 @@ function baseDeps(over: Partial<GuideDeps> = {}): GuideDeps {
         fields: {
           consent: true,
           babyName: "Tủn",
-          displayName: "Tủn",
+          phone: "0901234567",
           gender: "boy",
-          ageRange: "1-2",
-          hobby: "cars",
         },
         readyForPhoto: true,
       }),
@@ -41,7 +39,7 @@ describe("applyGuideTurn", () => {
     const s = freshSession({ id: "g1", mode: "guide", termsVersion: "t" });
     const out = await applyGuideTurn(
       s,
-      { type: "text", text: "đồng ý, bé Tủn, giữ tên, trai, 1-2 tuổi, thích xe" },
+      { type: "text", text: "đồng ý, bé Tủn, 0901234567, trai" },
       baseDeps(),
     );
     expect(out.session.fields.babyName).toBe("Tủn");
@@ -139,10 +137,8 @@ describe("applyGuideTurn", () => {
       consentAt: "t",
       termsVersion: "t",
       babyName: "Tủn",
-      displayName: "Tun",
+      phone: "0901234567",
       gender: "boy",
-      ageRange: "1-2",
-      hobby: "cars",
       photoOk: false,
     };
     s.step = "photo";
@@ -154,8 +150,7 @@ describe("applyGuideTurn", () => {
     expect(out.session.step).toBe("confirm");
     const msg = out.messages.join("\n");
     expect(msg).toMatch(/Tủn/);
-    expect(msg).toMatch(/Tun/);
-    expect(msg).toMatch(/Xe hơi/);
+    expect(msg).toMatch(/0901234567/);
     expect(msg).toMatch(/xác nhận|tạo video/i);
   });
 
@@ -166,10 +161,8 @@ describe("applyGuideTurn", () => {
       consentAt: "t",
       termsVersion: "t",
       babyName: "Tủn",
-      displayName: "Tủn",
+      phone: "0901234567",
       gender: "boy",
-      ageRange: "1-2",
-      hobby: "cars",
       photoOk: true,
     };
     s.step = "confirm";
@@ -307,7 +300,15 @@ describe("applyGuideTurn", () => {
 
   it("LLM timeout at photo step asks for photo, not confirm", async () => {
     const s = freshSession({ id: "g13", mode: "guide", termsVersion: "t" });
-    s.fields = { ...s.fields, consent: true, consentAt: "t", babyName: "Tủn", displayName: "Tun", gender: "boy", ageRange: "1-2", hobby: "cars", photoOk: false };
+    s.fields = {
+      ...s.fields,
+      consent: true,
+      consentAt: "t",
+      babyName: "Tủn",
+      phone: "0901234567",
+      gender: "boy",
+      photoOk: false,
+    };
     s.step = "photo";
     const out = await applyGuideTurn(s, { type: "text", text: "alo" }, baseDeps({ guideChat: async () => { throw new Error("x"); } }));
     const msg = out.messages.join("\n");
@@ -315,65 +316,27 @@ describe("applyGuideTurn", () => {
     expect(msg).not.toMatch(/xác nhận/);
   });
 
-  it("parses natural age and hobby aliases without LLM", async () => {
+  it("parses VN phone without LLM", async () => {
     const fail = vi.fn(async () => {
       throw new Error("timeout");
     });
-    let s = freshSession({ id: "g-age", mode: "guide", termsVersion: "t" });
+    const s = freshSession({ id: "g-phone", mode: "guide", termsVersion: "t" });
     s.fields = {
       ...s.fields,
       consent: true,
       consentAt: "t",
       babyName: "Bin",
-      displayName: "Bin",
-      gender: "girl",
-      ageRange: null,
-      hobby: null,
+      phone: null,
+      gender: null,
     };
-    s.step = "age_range";
-    let out = await applyGuideTurn(s, { type: "text", text: "tuổi rưỡi" }, baseDeps({ guideChat: fail }));
-    expect(out.session.fields.ageRange).toBe("1-2");
-    out = await applyGuideTurn(
-      { ...out.session, fields: { ...out.session.fields, ageRange: null }, step: "age_range" },
-      { type: "text", text: "1.5" },
+    s.step = "phone";
+    const out = await applyGuideTurn(
+      s,
+      { type: "text", text: "+84901234567" },
       baseDeps({ guideChat: fail }),
     );
-    expect(out.session.fields.ageRange).toBe("1-2");
-
-    s = freshSession({ id: "g-hobby", mode: "guide", termsVersion: "t" });
-    s.fields = {
-      ...s.fields,
-      consent: true,
-      consentAt: "t",
-      babyName: "Bin",
-      displayName: "Bin",
-      gender: "girl",
-      ageRange: "1-2",
-      hobby: null,
-    };
-    s.step = "hobby";
-    out = await applyGuideTurn(s, { type: "text", text: "chó" }, baseDeps({ guideChat: fail }));
-    expect(out.session.fields.hobby).toBe("animals");
-    out = await applyGuideTurn(
-      { ...out.session, fields: { ...out.session.fields, hobby: null }, step: "hobby" },
-      { type: "text", text: "cổ tích" },
-      baseDeps({ guideChat: fail }),
-    );
-    expect(out.session.fields.hobby).toBe("princess");
-  });
-
-  it("keeps baby name when user says xài tên này luôn", async () => {
-    const fail = vi.fn(async () => {
-      throw new Error("timeout");
-    });
-    const s = freshSession({ id: "g-keep", mode: "guide", termsVersion: "t" });
-    s.fields.consent = true;
-    s.fields.consentAt = "t";
-    s.fields.babyName = "Bảo Bảo";
-    s.step = "display_name";
-    const out = await applyGuideTurn(s, { type: "text", text: "xài tên này luôn" }, baseDeps({ guideChat: fail }));
     expect(fail).not.toHaveBeenCalled();
-    expect(out.session.fields.displayName).toBe("BảoBảo");
+    expect(out.session.fields.phone).toBe("0901234567");
     expect(out.session.step).toBe("gender");
   });
 
@@ -382,7 +345,7 @@ describe("applyGuideTurn", () => {
       throw new Error("timeout");
     });
     const deps = baseDeps({ guideChat: fail });
-    let s = freshSession({ id: "g-walk", mode: "guide", termsVersion: "t" });
+    const s = freshSession({ id: "g-walk", mode: "guide", termsVersion: "t" });
 
     // welcome → consent prompt
     let out = await applyGuideTurn(s, { type: "text", text: "ok" }, deps);
@@ -399,37 +362,17 @@ describe("applyGuideTurn", () => {
     out = await applyGuideTurn(out.session, { type: "text", text: "Bin" }, deps);
     expect(fail).not.toHaveBeenCalled();
     expect(out.session.fields.babyName).toBe("Bin");
-    expect(out.session.step).toBe("display_name");
+    expect(out.session.step).toBe("phone");
     expect(out.messages.join("\n")).not.toMatch(/chưa nghe rõ|giải thích lại/i);
 
-    out = await applyGuideTurn(out.session, { type: "text", text: "bé tên Banh Tẹc" }, baseDeps({ guideChat: fail }));
-    // already has babyName from Bin walk — start fresh name path:
-    s = freshSession({ id: "g-walk2", mode: "guide", termsVersion: "t" });
-    s.fields.consent = true;
-    s.fields.consentAt = "t";
-    s.step = "baby_name";
-    out = await applyGuideTurn(s, { type: "text", text: "bé tên Banh Tẹc" }, baseDeps({ guideChat: fail }));
-    expect(out.session.fields.babyName).toBe("Banh Tẹc");
-    expect(out.session.step).toBe("display_name");
-
-    // displayName keep
-    out = await applyGuideTurn(out.session, { type: "text", text: "giữ tên này" }, baseDeps({ guideChat: fail }));
-    expect(out.session.fields.displayName).toBe("BanhTẹc");
+    // phone
+    out = await applyGuideTurn(out.session, { type: "text", text: "0901234567" }, baseDeps({ guideChat: fail }));
+    expect(out.session.fields.phone).toBe("0901234567");
     expect(out.session.step).toBe("gender");
 
     // gender
     out = await applyGuideTurn(out.session, { type: "text", text: "bé trai" }, baseDeps({ guideChat: fail }));
     expect(out.session.fields.gender).toBe("boy");
-    expect(out.session.step).toBe("age_range");
-
-    // age
-    out = await applyGuideTurn(out.session, { type: "text", text: "1-2 tuổi" }, baseDeps({ guideChat: fail }));
-    expect(out.session.fields.ageRange).toBe("1-2");
-    expect(out.session.step).toBe("hobby");
-
-    // hobby
-    out = await applyGuideTurn(out.session, { type: "text", text: "xe hơi" }, baseDeps({ guideChat: fail }));
-    expect(out.session.fields.hobby).toBe("cars");
     expect(out.session.step).toBe("photo");
     expect(out.messages.join("\n")).toMatch(/ảnh/i);
   });

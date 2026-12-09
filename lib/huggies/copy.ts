@@ -1,5 +1,4 @@
 import type { Button, DemoChannel, QcReason, Session } from "@/lib/huggies/types";
-import { HOBBIES } from "@/lib/huggies/validate";
 
 const QC_COPY: Record<QcReason, string> = {
   no_face: "Không thấy rõ mặt bé",
@@ -19,20 +18,6 @@ export function qcUserCopy(reason: QcReason): string {
 }
 
 const GENDER_LABEL = { boy: "Bé trai", girl: "Bé gái", unspecified: "Không nêu" };
-const AGE_LABEL = { "<1": "Dưới 1 tuổi", "1-2": "1–2 tuổi", "2-3": "2–3 tuổi", ">3": "Trên 3 tuổi" };
-
-const HOBBY_ICON: Record<string, string> = {
-  cars: "🚗",
-  animals: "🐾",
-  music: "🎵",
-  dance: "💃",
-  sports: "⚽",
-  princess: "👑",
-  space: "🚀",
-  art: "🎨",
-  toys: "🧸",
-  nature: "🌿",
-};
 
 function withIcon(icon: string, label: string): string {
   return `${icon} ${label}`;
@@ -83,16 +68,10 @@ export function ackFor(
   switch (prev) {
     case "baby_name":
       return f.babyName ? `Ok mình ghi nhận bé ${f.babyName} nhé!` : null;
-    case "display_name":
-      return f.displayName
-        ? `Ok mình để “${f.displayName}” trên video nhé!`
-        : null;
+    case "phone":
+      return f.phone ? "Ok mình đã ghi SĐT rồi ạ." : null;
     case "gender":
       return "Ok mình đã ghi giới tính rồi ạ.";
-    case "age_range":
-      return "Ok mình đã ghi độ tuổi rồi ạ.";
-    case "hobby":
-      return "Ok mình chọn kiểu video theo sở thích này nhé!";
     default:
       return null;
   }
@@ -103,14 +82,10 @@ export function gentleHint(step: Session["step"]): string {
   switch (step) {
     case "baby_name":
       return "Mình chưa rõ tên bé ạ. Ba mẹ gõ tên thường gọi giúp mình nhé — ví dụ: Bin hoặc Minh Anh.";
-    case "display_name":
-      return "Tên trên video cần ngắn (tối đa 12 ký tự, không dấu cách). Ví dụ: Bin, MinhAnh, CuDat.";
+    case "phone":
+      return "Ba mẹ gõ SĐT giúp mình nhé — ví dụ 0901234567 hoặc +84901234567.";
     case "gender":
       return "Ba mẹ chọn giúp mình: 1. Bé trai hoặc 2. Bé gái nhé.";
-    case "age_range":
-      return "Ba mẹ chọn giúp mình độ tuổi gần đúng của bé nhé.";
-    case "hobby":
-      return "Ba mẹ chọn 1 sở thích trong danh sách giúp mình nhé.";
     case "confirm":
       return "Ba mẹ gõ 1 để tạo video, 2 để sửa thông tin, hoặc 3 để đổi ảnh nhé.";
     default:
@@ -153,44 +128,15 @@ export function promptFor(session: Session): { text: string; buttons: Button[] }
         text: "Bé nhà mình tên gì ạ?\nBa mẹ gõ tên thường gọi giúp mình nhé — ví dụ: Bin, Bé Na, Minh Anh.",
         buttons: [],
       };
-    case "display_name": {
-      const lead = [
-        `Tên hiện trên video tối đa 12 ký tự và viết liền (không dấu cách).`,
-        f.babyName
-          ? `Hiện mình đang có “${f.babyName}”. Ba mẹ muốn giữ tên này hay đặt biệt danh ngắn hơn?`
-          : "Ba mẹ muốn hiện tên gì trên video?",
-        f.babyName && f.babyName.length <= 12 && !/\s/.test(f.babyName)
-          ? `Gợi ý: giữ nguyên, hoặc thử ${f.babyName.replace(/\s+/g, "").slice(0, 12)}.`
-          : f.babyName
-            ? `Gợi ý viết liền: ${(f.babyName.replace(/\s+/g, "") || "Bin").slice(0, 12)}.`
-            : "Ví dụ: Bin, MinhAnh, CuDat.",
-      ].join("\n");
-      const squeezed = (f.babyName ?? "").replace(/\s+/g, "").slice(0, 12);
-      const keep =
-        squeezed.length >= 2
-          ? [{ id: "keep", label: withIcon("👍", `Giữ “${squeezed}”`) }]
-          : [];
-      if (!keep.length) return { text: lead, buttons: [] };
-      return surface(ch, lead, keep);
-    }
+    case "phone":
+      return {
+        text: "Ba mẹ cho mình số điện thoại (SĐT) nhé — ví dụ 0901234567 hoặc +84901234567.",
+        buttons: [],
+      };
     case "gender":
       return surface(ch, "Bé nhà mình là bé trai hay bé gái ạ?", [
         { id: "boy", label: withIcon("👦", "Bé trai") },
         { id: "girl", label: withIcon("👧", "Bé gái") },
-      ]);
-    case "age_range":
-      return surface(ch, "Bé đang ở độ tuổi nào ạ? Chọn mức gần đúng giúp mình nhé.", [
-        { id: "age_1", label: withIcon("👶", "Dưới 1 tuổi") },
-        { id: "age_2", label: withIcon("🍼", "1–2 tuổi") },
-        { id: "age_3", label: withIcon("🧒", "2–3 tuổi") },
-        { id: "age_4", label: withIcon("🌟", "Trên 3 tuổi") },
-      ]);
-    case "hobby":
-      return surface(ch, "Bé thích gì nhất? Chọn 1 sở thích để mình chọn kiểu video cho hợp nhé.", [
-        ...HOBBIES.map((h) => ({
-          id: h.id,
-          label: withIcon(HOBBY_ICON[h.id] ?? "⭐", h.label),
-        })),
       ]);
     case "photo":
       return {
@@ -204,10 +150,8 @@ export function promptFor(session: Session): { text: string; buttons: Button[] }
       if (session.editMenu) {
         return surface(ch, "Ba mẹ muốn sửa phần nào? Chọn giúp mình nhé.", [
           { id: "edit_name", label: withIcon("✏️", "Tên") },
-          { id: "edit_display", label: withIcon("🏷️", "Tên trên video") },
+          { id: "edit_phone", label: withIcon("📱", "SĐT") },
           { id: "edit_gender", label: withIcon("👶", "Giới tính") },
-          { id: "edit_age", label: withIcon("📅", "Tuổi") },
-          { id: "edit_hobby", label: withIcon("💫", "Sở thích") },
         ]);
       }
       return surface(
@@ -215,10 +159,8 @@ export function promptFor(session: Session): { text: string; buttons: Button[] }
         [
           "Mình tóm tắt lại cho ba mẹ kiểm tra nhé:",
           `Tên: ${f.babyName ?? ""}`,
-          `Tên trên video: ${f.displayName ?? ""}`,
+          `SĐT: ${f.phone ?? ""}`,
           `Giới tính: ${f.gender ? GENDER_LABEL[f.gender] : ""}`,
-          `Độ tuổi: ${f.ageRange ? AGE_LABEL[f.ageRange] : ""}`,
-          `Sở thích: ${HOBBIES.find((h) => h.id === f.hobby)?.label ?? ""}`,
           "Ảnh: đã nhận",
           "",
           "Ổn rồi thì xác nhận giúp mình; cần chỉnh thì chọn sửa nhé.",
@@ -231,14 +173,14 @@ export function promptFor(session: Session): { text: string; buttons: Button[] }
       );
     case "processing":
       return {
-        text: `⏳ Đang tạo video cho bé ${f.displayName ?? ""}… Ba mẹ chờ mình một chút nhé!`,
+        text: `⏳ Đang tạo video cho bé ${f.babyName ?? ""}… Ba mẹ chờ mình một chút nhé!`,
         buttons: [],
       };
     case "result":
       // Video is delivered as an embedded attachment in the chat UI (Zalo/Messenger allow video).
       return surface(
         ch,
-        `🎉 Xong rồi ạ! Video của bé ${f.displayName ?? ""} đây. Ba mẹ xem ngay bên dưới, rồi chọn bước tiếp theo nhé.`,
+        `🎉 Xong rồi ạ! Video của bé ${f.babyName ?? ""} đây. Ba mẹ xem ngay bên dưới, rồi chọn bước tiếp theo nhé.`,
         [
           { id: "share", label: withIcon("📤", "Chia sẻ") },
           { id: "replay", label: withIcon("🔄", "Làm lại") },
@@ -263,6 +205,12 @@ export function promptFor(session: Session): { text: string; buttons: Button[] }
         text: "Mình chuyển ba mẹ sang tư vấn viên để được hỗ trợ kỹ hơn nhé.",
         buttons: [],
       };
+    case "conversion":
+      return surface(ch, "Ba mẹ chọn bước tiếp theo giúp mình nhé.", [
+        { id: "voucher", label: withIcon("🎁", "Nhận voucher dùng thử") },
+        { id: "shop", label: withIcon("🛒", "Mua Huggies") },
+        { id: "replay", label: withIcon("🔄", "Làm lại") },
+      ]);
     case "end":
       return {
         text: "Cảm ơn ba mẹ đã ghé chơi. Khi nào muốn tạo video cho bé, nhắn mình lại nhé.",

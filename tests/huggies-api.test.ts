@@ -100,7 +100,7 @@ describe("huggies API", () => {
       authed("http://localhost/api/huggies/session", { mode: "flow" }),
     );
     const sessionId = ((await created.json()) as { sessionId: string }).sessionId;
-    for (const text of ["1", "1", "Bin", "Bin", "1", "2", "1"]) {
+    for (const text of ["1", "1", "Bin", "0901234567", "1"]) {
       const res = await postMessage(
         authed("http://localhost/api/huggies/message", { sessionId, type: "text", text }),
       );
@@ -140,7 +140,7 @@ describe("huggies API", () => {
     );
     const start = await created.json();
     const sessionId = start.sessionId as string;
-    for (const text of ["1", "1", "Bin", "Bin", "1", "2", "1"]) {
+    for (const text of ["1", "1", "Bin", "0901234567", "1"]) {
       const res = await postMessage(
         authed("http://localhost/api/huggies/message", {
           sessionId,
