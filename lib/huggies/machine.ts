@@ -1,5 +1,6 @@
 import { foldVn } from "@/lib/conversation/flow";
 import { ackFor, gentleHint, promptFor, qcUserCopy } from "@/lib/huggies/copy";
+import type { FortuneId } from "@/lib/huggies/fortunes";
 import { parseGenderInput } from "@/lib/huggies/gender";
 import type {
   DemoChannel,
@@ -40,6 +41,10 @@ export type MachineDeps = {
   previewUrl: string | null;
   learnMoreUrl: string;
   termsUrl: string;
+  pickFortune: (ids: FortuneId[]) => FortuneId;
+  voucherCode: string;
+  voucherUrl: string | null;
+  shopUrl: string;
   extract?: (step: StepId, text: string, session: Session) => Promise<Extracted>;
 };
 
@@ -406,14 +411,49 @@ function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): Turn
       return view(session);
     }
     case "result": {
-      if (input.buttonId === "share" || t === "1") {
-        return view(session, { messages: [session.job?.videoUrl ?? ""] });
+      if (
+        input.buttonId === "to_conversion" ||
+        t === "1" ||
+        isAffirmative(input.text ?? "")
+      ) {
+        session.step = "conversion";
+        return view(session);
       }
       if (input.buttonId === "replay" || t === "2") {
         return view(session, { restart: true });
       }
-      if (input.buttonId === "learn" || t === "3") {
-        return view(session, { messages: [deps.learnMoreUrl] });
+      return view(session);
+    }
+    case "conversion": {
+      if (input.buttonId === "voucher") {
+        const lines = [`Mã trial demo: ${deps.voucherCode}`];
+        if (deps.voucherUrl) lines.push(deps.voucherUrl);
+        return view(session, { messages: lines });
+      }
+      if (input.buttonId === "shop") {
+        const url = deps.shopUrl || deps.learnMoreUrl;
+        return view(session, { messages: [`Ba mẹ mua sắm Huggies tại: ${url}`] });
+      }
+      if (input.buttonId === "share") {
+        return view(session, {
+          messages: [
+            "Cảm ơn ba mẹ đã chia sẻ! Chúc gia đình một năm mới nhiều niềm vui.",
+          ],
+        });
+      }
+      if (input.buttonId === "download") {
+        const url = session.job?.videoUrl;
+        if (url) {
+          return view(session, { messages: [`Tải video của bé tại: ${url}`] });
+        }
+        return view(session, {
+          messages: [
+            "Hiện chưa có file video — ba mẹ thử làm lại hoặc liên hệ tư vấn nhé.",
+          ],
+        });
+      }
+      if (input.buttonId === "replay") {
+        return view(session, { restart: true });
       }
       return view(session);
     }

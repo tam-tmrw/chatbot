@@ -1,6 +1,8 @@
 import { getLlmProvider } from "@/lib/llm";
 import type { GuideDeps } from "@/lib/huggies/agent";
 import { extractContextFrom, extractFields } from "@/lib/huggies/ai";
+import type { FortuneId } from "@/lib/huggies/fortunes";
+import { FORTUNE_IDS } from "@/lib/huggies/fortunes";
 import type { MachineDeps } from "@/lib/huggies/machine";
 import type { Session, StepId } from "@/lib/huggies/types";
 
@@ -14,6 +16,10 @@ function csvUrls(raw: string | undefined): string[] {
 /** Dynamic key — avoids Next.js build-time inlining of process.env.HUGGIES_*. */
 function envCsv(name: string): string[] {
   return csvUrls(process.env[name]);
+}
+
+function envStr(name: string): string | undefined {
+  return process.env[name];
 }
 
 /** Shared / unspecified-gender fallback. */
@@ -41,6 +47,14 @@ export function huggiesDeps(ai: boolean): MachineDeps {
     previewUrl: process.env.HUGGIES_PREVIEW_URL || null,
     learnMoreUrl: process.env.HUGGIES_LEARN_MORE_URL || "#",
     termsUrl: process.env.HUGGIES_TERMS_URL || "#",
+    pickFortune: (ids: FortuneId[]) =>
+      ids[Math.floor(Math.random() * ids.length)] ?? FORTUNE_IDS[0],
+    voucherCode: envStr("HUGGIES_VOUCHER_CODE") || "HUGGIES-TET-DEMO",
+    voucherUrl: envStr("HUGGIES_VOUCHER_URL") || null,
+    shopUrl:
+      envStr("HUGGIES_SHOP_URL") ||
+      process.env.HUGGIES_LEARN_MORE_URL ||
+      "#",
     extract: ai
       ? (step: StepId, text: string, session: Session) => {
           return extractFields(

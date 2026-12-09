@@ -5,6 +5,7 @@ import {
   settle,
   type MachineDeps,
 } from "@/lib/huggies/machine";
+import { FORTUNE_IDS } from "@/lib/huggies/fortunes";
 import type { Session } from "@/lib/huggies/types";
 
 function deps(over: Partial<MachineDeps> = {}): MachineDeps {
@@ -17,6 +18,10 @@ function deps(over: Partial<MachineDeps> = {}): MachineDeps {
     previewUrl: "https://s3.example/preview.jpg",
     learnMoreUrl: "https://huggies.example",
     termsUrl: "https://terms.example",
+    pickFortune: (ids) => ids[0] ?? FORTUNE_IDS[0],
+    shopUrl: "https://shop.example",
+    voucherCode: "HUGGIES-TET-DEMO",
+    voucherUrl: null,
     ...over,
   };
 }
@@ -308,6 +313,17 @@ describe("huggies machine", () => {
     const consent = promptFor(started.session);
     expect(consent.buttons.map((b) => b.id)).toContain("yes");
     expect(consent.text).not.toMatch(/1\.\s*.*Đồng ý/);
+  });
+
+  it("wires result to_conversion and voucher on conversion step", async () => {
+    const ready = await toConfirm();
+    let s = (await applyTurn(ready, { type: "text", text: "1" }, deps())).session;
+    s = settle(s, deps({ now: () => 1_700_000_000_000 + 3000 })).session;
+    expect(s.step).toBe("result");
+    s = (await applyTurn(s, { type: "button", buttonId: "to_conversion" }, deps())).session;
+    expect(s.step).toBe("conversion");
+    const v = await applyTurn(s, { type: "button", buttonId: "voucher" }, deps());
+    expect(v.messages.join("\n")).toMatch(/HUGGIES-TET-DEMO/);
   });
 
   it("reports an empty video list without a url", async () => {

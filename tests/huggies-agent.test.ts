@@ -14,6 +14,10 @@ function baseDeps(over: Partial<GuideDeps> = {}): GuideDeps {
     previewUrl: null,
     learnMoreUrl: "#",
     termsUrl: "https://terms.example",
+    pickFortune: (ids) => ids[0],
+    shopUrl: "https://shop.example",
+    voucherCode: "HUGGIES-TET-DEMO",
+    voucherUrl: null,
   };
   return {
     ...machine,
