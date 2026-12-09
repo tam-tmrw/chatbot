@@ -22,6 +22,30 @@ const empty = (): Fields => ({
 });
 
 describe("huggies checklist", () => {
+  it("orders consent → babyName → phone → gender", () => {
+    const f = empty();
+    expect(missingTextKeys(f)).toEqual(["consent", "babyName", "phone", "gender"]);
+    f.consent = true;
+    f.babyName = "Bin";
+    expect(missingTextKeys(f)[0]).toBe("phone");
+    f.phone = "0901234567";
+    expect(missingTextKeys(f)[0]).toBe("gender");
+  });
+
+  it("confirm summary includes SĐT not hobby", () => {
+    const f = empty();
+    Object.assign(f, {
+      consent: true,
+      babyName: "Bin",
+      phone: "0901234567",
+      gender: "girl",
+      photoOk: true,
+    });
+    const s = confirmSummary(f);
+    expect(s).toMatch(/SĐT|0901234567/);
+    expect(s).not.toMatch(/Sở thích|Tên trên video|Độ tuổi/);
+  });
+
   it("lists missing text keys in order and builds a VN hint", () => {
     const f = empty();
     expect(missingTextKeys(f)[0]).toBe("consent");

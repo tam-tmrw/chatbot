@@ -292,7 +292,7 @@ describe("huggies machine", () => {
     expect(p.buttons).toEqual([]);
   });
 
-  it("zalo surface embeds numbered options and hides buttons", async () => {
+  it("zalo surface returns chip buttons like other channels", async () => {
     const { promptFor } = await import("@/lib/huggies/copy");
     const s = freshSession({
       id: "z1",
@@ -302,12 +302,12 @@ describe("huggies machine", () => {
       termsVersion: "huggies-video-2026-11",
     });
     const welcome = promptFor(s);
-    expect(welcome.buttons).toEqual([]);
-    expect(welcome.text).toMatch(/1\.\s*.*Bắt đầu/);
-    const consent = await say(s, "1");
-    expect(consent.buttons).toEqual([]);
-    expect(consent.messages.join("\n")).toMatch(/1\.\s*.*Đồng ý/);
-    expect(consent.messages.join("\n")).toMatch(/2\.\s*.*điều khoản/i);
+    expect(welcome.buttons.map((b) => b.id)).toContain("start");
+    expect(welcome.text).not.toMatch(/gõ số tương ứng/i);
+    const started = await applyTurn(s, { type: "button", buttonId: "start" }, deps());
+    const consent = promptFor(started.session);
+    expect(consent.buttons.map((b) => b.id)).toContain("yes");
+    expect(consent.text).not.toMatch(/1\.\s*.*Đồng ý/);
   });
 
   it("reports an empty video list without a url", async () => {

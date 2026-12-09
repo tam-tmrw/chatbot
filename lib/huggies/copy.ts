@@ -28,18 +28,10 @@ function numbered(lead: string, options: string[]): string {
 }
 
 function surface(
-  channel: DemoChannel,
+  _channel: DemoChannel,
   lead: string,
   options: Button[],
 ): { text: string; buttons: Button[] } {
-  if (channel === "zalo") {
-    return {
-      text: [lead, "", "Ba mẹ gõ số tương ứng giúp mình nhé:", ...options.map((o, i) => `${i + 1}. ${o.label}`)].join(
-        "\n",
-      ),
-      buttons: [],
-    };
-  }
   return { text: lead, buttons: options };
 }
 
@@ -102,7 +94,7 @@ export function promptFor(session: Session): { text: string; buttons: Button[] }
         return {
           text: [
             "👋 Xin chào ba mẹ! Mình là trợ lý Huggies cho chiến dịch tạo video nhảy đáng yêu cho bé.",
-            "📝 Ba mẹ trả lời vài câu ngắn (tên bé, giới tính, độ tuổi, sở thích), đồng ý điều khoản dùng ảnh, rồi gửi 1 ảnh mặt bé rõ — mình sẽ ghép thành video ngắn.",
+            "📝 Ba mẹ trả lời vài câu ngắn (tên bé, SĐT, giới tính), đồng ý điều khoản dùng ảnh, rồi gửi 1 ảnh mặt bé rõ — mình sẽ ghép thành video và quẻ Tết ngắn.",
             "✨ Nhắn “bắt đầu” (hoặc “ok”) để xem điều khoản và bắt đầu nhé.",
           ].join("\n"),
           buttons: [],
@@ -130,7 +122,7 @@ export function promptFor(session: Session): { text: string; buttons: Button[] }
       };
     case "phone":
       return {
-        text: "Ba mẹ cho mình số điện thoại (SĐT) nhé — ví dụ 0901234567 hoặc +84901234567.",
+        text: "Ba mẹ cho mình xin số điện thoại liên hệ nhận ưu đãi trial nhé (ví dụ: 0901234567).",
         buttons: [],
       };
     case "gender":
@@ -152,6 +144,7 @@ export function promptFor(session: Session): { text: string; buttons: Button[] }
           { id: "edit_name", label: withIcon("✏️", "Tên") },
           { id: "edit_phone", label: withIcon("📱", "SĐT") },
           { id: "edit_gender", label: withIcon("👶", "Giới tính") },
+          { id: "edit_photo", label: withIcon("📷", "Ảnh") },
         ]);
       }
       return surface(
@@ -177,16 +170,10 @@ export function promptFor(session: Session): { text: string; buttons: Button[] }
         buttons: [],
       };
     case "result":
-      // Video is delivered as an embedded attachment in the chat UI (Zalo/Messenger allow video).
-      return surface(
-        ch,
-        `🎉 Xong rồi ạ! Video của bé ${f.babyName ?? ""} đây. Ba mẹ xem ngay bên dưới, rồi chọn bước tiếp theo nhé.`,
-        [
-          { id: "share", label: withIcon("📤", "Chia sẻ") },
-          { id: "replay", label: withIcon("🔄", "Làm lại") },
-          { id: "learn", label: withIcon("💙", "Tìm hiểu sản phẩm Huggies") },
-        ],
-      );
+      return surface(ch, `🎉 Xong rồi ạ! Quẻ và video của bé ${f.babyName ?? ""} đây.`, [
+        { id: "to_conversion", label: withIcon("🎁", "Nhận ưu đãi") },
+        { id: "replay", label: withIcon("🔄", "Làm lại") },
+      ]);
     case "error": {
       const canRetry =
         session.job?.errorCode === "render_fail" && (session.job.retries ?? 0) < 2;
@@ -206,9 +193,11 @@ export function promptFor(session: Session): { text: string; buttons: Button[] }
         buttons: [],
       };
     case "conversion":
-      return surface(ch, "Ba mẹ chọn bước tiếp theo giúp mình nhé.", [
-        { id: "voucher", label: withIcon("🎁", "Nhận voucher dùng thử") },
-        { id: "shop", label: withIcon("🛒", "Mua Huggies") },
+      return surface(ch, "Ba mẹ chọn bước tiếp theo nhé:", [
+        { id: "voucher", label: withIcon("🎫", "Xem mã trial") },
+        { id: "shop", label: withIcon("🛒", "Mua sắm Huggies") },
+        { id: "share", label: withIcon("📤", "Chia sẻ") },
+        { id: "download", label: withIcon("⬇️", "Tải video") },
         { id: "replay", label: withIcon("🔄", "Làm lại") },
       ]);
     case "end":
