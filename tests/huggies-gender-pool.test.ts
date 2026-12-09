@@ -52,10 +52,8 @@ describe("gender video pool", () => {
       consent: true,
       consentAt: "t",
       babyName: "Na",
-      displayName: "Na",
+      phone: "0901234567",
       gender: "girl",
-      ageRange: "1-2",
-      hobby: "animals",
       photoOk: true,
     };
     s.step = "confirm";
@@ -63,5 +61,7 @@ describe("gender video pool", () => {
     expect(started.session.job?.genderSnap).toBe("girl");
     const done = settle(started.session, { ...deps, now: () => 1_700_000_000_000 + 1 });
     expect(done.session.job?.videoUrl).toBe("https://s3.example/girl.mp4");
+    expect(done.session.job?.fortuneId).toBeTruthy();
+    expect(done.messages.join("\n")).toMatch(/Quẻ/);
   });
 });

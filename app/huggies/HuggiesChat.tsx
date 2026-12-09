@@ -12,16 +12,16 @@ type Bubble = {
 };
 type Job = { videoUrl?: string | null; previewUrl?: string | null };
 type DemoChannel = "zalo" | "messenger";
-type DemoMode = "flow" | "guide";
+type Gender = "boy" | "girl" | null;
+
+const DEMO_PHOTOS = {
+  boy: "/huggies/demo-baby-boy.jpg",
+  girl: "/huggies/demo-baby-girl.jpg",
+} as const;
 
 const CHANNEL_LABELS: Record<DemoChannel, string> = {
-  zalo: "Zalo (text / số)",
-  messenger: "Messenger (button)",
-};
-
-const MODE_LABELS: Record<DemoMode, string> = {
-  flow: "Flow chatbot",
-  guide: "AI guide",
+  zalo: "Zalo",
+  messenger: "Messenger",
 };
 
 function cleanAssistantText(
@@ -31,14 +31,10 @@ function cleanAssistantText(
   hasChips: boolean,
 ): string {
   if (channel === "zalo" || !hasChips) return text;
-  if (step === "consent") {
-    return "Trước khi bắt đầu, mình cần ba mẹ đồng ý Điều khoản sử dụng ảnh để tạo video.";
-  }
   if (step === "gender") {
     return "Bé nhà mình là bé trai hay bé gái ạ?";
   }
-  if (step === "age_range") return "Bé đang ở độ tuổi nào ạ? Chọn mức gần đúng giúp mình nhé.";
-  if (step === "hobby") return "Bé thích gì nhất? Chọn 1 sở thích để mình chọn kiểu video cho hợp nhé.";
+  if (step === "phone") return "Ba mẹ cho mình số điện thoại (SĐT) nhé.";
   if (step === "confirm" && text.includes("Mình tóm tắt")) return "Mình tóm tắt lại cho ba mẹ kiểm tra nhé:";
   if (step === "welcome") return text;
   return text;
@@ -47,7 +43,7 @@ function cleanAssistantText(
 function summaryRows(text: string): Array<{ label: string; value: string }> {
   const rows: Array<{ label: string; value: string }> = [];
   for (const line of text.split("\n")) {
-    const m = line.match(/^(Tên|Tên trên video|Giới tính|Độ tuổi|Sở thích|Ảnh):\s*(.*)$/);
+    const m = line.match(/^(Tên|SĐT|Giới tính|Ảnh):\s*(.*)$/);
     if (m) rows.push({ label: m[1], value: m[2] || "—" });
   }
   return rows;
@@ -75,9 +71,7 @@ function renderTextWithLinks(text: string) {
 }
 
 export function HuggiesChat() {
-  const [mode, setMode] = useState<DemoMode>("flow");
   const [channel, setChannel] = useState<DemoChannel>("zalo");
-  const [draftMode, setDraftMode] = useState<DemoMode>("flow");
   const [draftChannel, setDraftChannel] = useState<DemoChannel>("zalo");
   const [configOpen, setConfigOpen] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -85,12 +79,12 @@ export function HuggiesChat() {
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [buttons, setButtons] = useState<Btn[]>([]);
   const [text, setText] = useState("");
+  const [gender, setGender] = useState<Gender>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const urls = useRef<string[]>([]);
   const sessionIdRef = useRef<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const threadRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -107,13 +101,13 @@ export function HuggiesChat() {
     threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight });
   }, [bubbles, buttons, job, step]);
 
-  async function start(nextMode: DemoMode, nextChannel: DemoChannel) {
+  async function start(nextChannel: DemoChannel) {
     setBusy(true);
     setError(null);
     const res = await fetch("/api/huggies/session", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ mode: nextMode, channel: nextChannel }),
+      body: JSON.stringify({ channel: nextChannel }),
     });
     setBusy(false);
     if (!res.ok) {
@@ -123,7 +117,6 @@ export function HuggiesChat() {
     const data = await res.json();
     setSessionId(data.sessionId);
     setChannel(data.channel === "messenger" ? "messenger" : "zalo");
-    setMode(data.mode === "guide" ? "guide" : "flow");
     setStep(data.step ?? "welcome");
     setBubbles(
       (data.messages as string[]).map((line) => ({
@@ -137,26 +130,26 @@ export function HuggiesChat() {
   }
 
   useEffect(() => {
-    void start("flow", "zalo");
+    void start("zalo");
   }, []);
 
   function applyPayload(
     data: {
       sessionId: string;
-      mode?: DemoMode;
       messages?: string[];
       buttons?: Btn[];
       step?: string;
+      gender?: Gender;
       jobId?: string | null;
       job?: Job | null;
       restart?: boolean;
     },
     user?: Bubble,
   ) {
+    setGender(data.gender ?? null);
     if (data.restart) {
       setSessionId(data.sessionId);
       setStep(data.step ?? "welcome");
-      if (data.mode) setMode(data.mode === "guide" ? "guide" : "flow");
       setBubbles(
         (data.messages ?? []).map((line) => ({
           role: "assistant" as const,
@@ -169,7 +162,6 @@ export function HuggiesChat() {
       return;
     }
     setSessionId(data.sessionId);
-    if (data.mode) setMode(data.mode === "guide" ? "guide" : "flow");
     if (data.step) setStep(data.step);
     const resultVideo =
       data.step === "result" ? (data.job?.videoUrl ?? undefined) : undefined;
@@ -243,7 +235,7 @@ export function HuggiesChat() {
     setBusy(false);
     if (res.status === 404) {
       setError("Phiên demo đã hết — đang tạo lại…");
-      await start(mode, channel);
+      await start(channel);
       return;
     }
     if (!res.ok) {
@@ -254,7 +246,7 @@ export function HuggiesChat() {
   }
 
   function pickFile(file: File) {
-    if (mode === "guide" && step !== "photo") return;
+    if (step !== "photo") return;
     const imageUrl = URL.createObjectURL(file);
     urls.current.push(imageUrl);
     const reader = new FileReader();
@@ -269,6 +261,21 @@ export function HuggiesChat() {
     reader.readAsDataURL(file);
   }
 
+  // ponytail: pitch hotfix — the camera sends a bundled photo matching the
+  // chosen gender instead of opening the OS picker, so a demo never stalls on
+  // file selection. Upgrade path: restore the <input type="file"> afterwards.
+  async function sendDemoPhoto() {
+    if (step !== "photo" || busy) return;
+    const url = gender === "girl" ? DEMO_PHOTOS.girl : DEMO_PHOTOS.boy;
+    const res = await fetch(url);
+    if (!res.ok) {
+      setError("Không tải được ảnh demo");
+      return;
+    }
+    const blob = await res.blob();
+    pickFile(new File([blob], url.split("/").pop() ?? "demo.jpg", { type: "image/jpeg" }));
+  }
+
   const lastConfirm = [...bubbles]
     .reverse()
     .find((b) => b.role === "assistant" && b.step === "confirm");
@@ -276,17 +283,15 @@ export function HuggiesChat() {
     channel === "messenger" && step === "confirm" && lastConfirm
       ? summaryRows(lastConfirm.text)
       : [];
+  // Messenger: chip / 2-up grid. Zalo: OA vertical list (+ chevron) for every choice step.
   const choiceGrid =
-    channel === "messenger" &&
-    mode === "flow" &&
-    (step === "hobby" || step === "age_range" || step === "gender" || step === "consent");
-  const showChips = channel === "messenger" && buttons.length > 0;
-  // Guide uses composer camera click like Flow/Zalo — dropzone only for Messenger mock.
+    channel === "messenger" && (step === "gender" || step === "consent");
+  const showChips = buttons.length > 0;
+  const zaloMenu = channel === "zalo" && showChips;
   const showDropzone = step === "photo" && channel === "messenger";
-  const guidePhotoLocked = step !== "photo";
-  const modeShort = mode === "guide" ? "AI guide" : "Flow";
+  const photoLocked = step !== "photo";
   const channelShort =
-    channel === "zalo" ? "Demo Zalo · text/số" : "Demo Messenger · button";
+    channel === "zalo" ? "Demo Zalo · menu" : "Demo Messenger · button";
 
   return (
     <div className={`chat-shell hg-shell hg-channel-${channel}`}>
@@ -294,9 +299,7 @@ export function HuggiesChat() {
         <div className="chat-header-row">
           <div className="chat-header-titles">
             <strong>Huggies</strong>
-            <span>
-              {modeShort} · {channelShort}
-            </span>
+            <span>{channelShort}</span>
           </div>
           <button
             type="button"
@@ -305,7 +308,6 @@ export function HuggiesChat() {
             aria-expanded={configOpen}
             onClick={() => {
               setDraftChannel(channel);
-              setDraftMode(mode);
               setConfigOpen((open) => !open);
             }}
           >
@@ -351,21 +353,6 @@ export function HuggiesChat() {
                 </label>
               ))}
             </fieldset>
-            <fieldset className="hg-fieldset">
-              <legend>Mode</legend>
-              {(Object.keys(MODE_LABELS) as DemoMode[]).map((key) => (
-                <label key={key} className="hg-radio">
-                  <input
-                    type="radio"
-                    name="mode"
-                    checked={draftMode === key}
-                    onChange={() => setDraftMode(key)}
-                  />
-                  <span>{MODE_LABELS[key]}</span>
-                  <code>{key}</code>
-                </label>
-              ))}
-            </fieldset>
             <div className="hg-config-actions">
               <button type="button" className="hg-chip" onClick={() => setConfigOpen(false)}>
                 Huỷ
@@ -374,10 +361,9 @@ export function HuggiesChat() {
                 type="button"
                 className="hg-chip hg-chip-primary"
                 onClick={() => {
-                  setMode(draftMode);
                   setChannel(draftChannel);
                   setConfigOpen(false);
-                  void start(draftMode, draftChannel);
+                  void start(draftChannel);
                 }}
               >
                 Áp dụng
@@ -470,7 +456,7 @@ export function HuggiesChat() {
           <button
             type="button"
             className="hg-dropzone"
-            onClick={() => fileRef.current?.click()}
+            onClick={() => void sendDemoPhoto()}
             disabled={busy}
           >
             <span className="hg-dropzone-icon" aria-hidden>
@@ -481,7 +467,28 @@ export function HuggiesChat() {
           </button>
         ) : null}
 
-        {showChips ? (
+        {zaloMenu ? (
+          <div className="hg-zalo-menu" role="list" aria-label="Lựa chọn">
+            {buttons.map((button) => (
+              <button
+                key={button.id}
+                type="button"
+                role="listitem"
+                className="hg-zalo-menu-item"
+                disabled={busy}
+                onClick={() =>
+                  void send(
+                    { type: "button", buttonId: button.id },
+                    { role: "user", text: button.label },
+                  )
+                }
+              >
+                <span className="hg-zalo-menu-label">{button.label}</span>
+                <span className="hg-zalo-menu-chevron" aria-hidden />
+              </button>
+            ))}
+          </div>
+        ) : showChips ? (
           <div className={choiceGrid ? "hg-chips hg-chips-grid" : "hg-chips"}>
             {buttons.map((button) => (
               <button
@@ -515,28 +522,13 @@ export function HuggiesChat() {
           void send({ type: "text", text: value }, { role: "user", text: value });
         }}
       >
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/jpeg,image/png"
-          className="hg-file-hidden"
-          aria-hidden
-          tabIndex={-1}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) pickFile(file);
-          }}
-        />
         <button
           type="button"
           className={step === "photo" ? "hg-photo-btn hg-photo-btn-active" : "hg-photo-btn"}
           aria-label="Gửi ảnh bé"
-          disabled={busy || guidePhotoLocked}
-          onClick={() => {
-            if (guidePhotoLocked) return;
-            fileRef.current?.click();
-          }}
+          title={photoLocked ? "Chỉ dùng khi đến bước gửi ảnh" : "Gửi ảnh bé"}
+          disabled={busy || photoLocked}
+          onClick={() => void sendDemoPhoto()}
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
             <path
@@ -553,7 +545,7 @@ export function HuggiesChat() {
           placeholder={
             step === "photo"
               ? "Gửi ảnh bằng nút camera…"
-              : channel === "zalo" && mode === "flow"
+              : channel === "zalo"
                 ? "Gõ số hoặc tin nhắn…"
                 : "Nhắn gì đó…"
           }

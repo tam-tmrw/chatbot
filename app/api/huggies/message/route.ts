@@ -1,7 +1,6 @@
 import { hasDemoCookie } from "@/lib/demo-access";
-import { applyGuideTurn } from "@/lib/huggies/agent";
 import { promptFor } from "@/lib/huggies/copy";
-import { huggiesDeps, huggiesGuideDeps } from "@/lib/huggies/env";
+import { huggiesDeps } from "@/lib/huggies/env";
 import { imageMinEdge } from "@/lib/huggies/image";
 import { applyTurn, freshSession } from "@/lib/huggies/machine";
 import { judgeFace, QC_THRESHOLDS } from "@/lib/huggies/qc";
@@ -67,21 +66,18 @@ export async function POST(req: Request) {
     buttonId: body.buttonId,
     qc,
   } satisfies TurnInput;
-  const result =
-    current.mode === "guide"
-      ? await applyGuideTurn(current, turnInput, huggiesGuideDeps())
-      : await applyTurn(current, turnInput, huggiesDeps(current.ai));
+  const result = await applyTurn(current, turnInput, huggiesDeps(current.ai));
 
   if (result.restart) {
     const next = freshSession({
       id: crypto.randomUUID(),
       scenario: current.scenario,
       channel: current.channel,
-      mode: current.mode,
+      mode: "flow",
       termsVersion: current.fields.termsVersion,
     });
     createHuggiesSession(next);
-    const prompt = promptFor(next);
+    const prompt = promptFor(next, { termsUrl: huggiesDeps(false).termsUrl });
     return Response.json({
       sessionId: next.id,
       step: next.step,
@@ -100,6 +96,7 @@ export async function POST(req: Request) {
     mode: result.session.mode,
     messages: result.messages,
     buttons: result.buttons,
+    gender: result.session.fields.gender ?? null,
     jobId: result.jobId,
     job: result.session.job ?? null,
     restart: false,

@@ -1,8 +1,9 @@
 import { hasDemoCookie } from "@/lib/demo-access";
 import { promptFor } from "@/lib/huggies/copy";
+import { huggiesDeps } from "@/lib/huggies/env";
 import { freshSession } from "@/lib/huggies/machine";
 import { createHuggiesSession } from "@/lib/huggies/store";
-import type { DemoChannel, DemoMode } from "@/lib/huggies/types";
+import type { DemoChannel } from "@/lib/huggies/types";
 
 export async function POST(req: Request) {
   if (!hasDemoCookie(req, "huggies")) {
@@ -10,19 +11,18 @@ export async function POST(req: Request) {
   }
   const body = (await req.json()) as {
     channel?: DemoChannel;
-    mode?: DemoMode;
+    mode?: string;
   };
   const channel = body.channel === "messenger" ? "messenger" : "zalo";
-  const mode: DemoMode = body.mode === "guide" ? "guide" : "flow";
   const session = freshSession({
     id: crypto.randomUUID(),
     scenario: "success",
     channel,
-    mode,
+    mode: "flow",
     termsVersion: process.env.HUGGIES_TERMS_VERSION ?? "huggies-video-2026-11",
   });
   createHuggiesSession(session);
-  const prompt = promptFor(session);
+  const prompt = promptFor(session, { termsUrl: huggiesDeps(false).termsUrl });
   return Response.json({
     sessionId: session.id,
     step: session.step,

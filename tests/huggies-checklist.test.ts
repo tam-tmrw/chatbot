@@ -9,7 +9,6 @@ import {
   missingTextKeys,
   textFieldsComplete,
 } from "@/lib/huggies/checklist";
-import { HOBBIES } from "@/lib/huggies/validate";
 import type { Fields } from "@/lib/huggies/types";
 
 const empty = (): Fields => ({
@@ -17,14 +16,36 @@ const empty = (): Fields => ({
   consentAt: null,
   termsVersion: "t",
   babyName: null,
-  displayName: null,
+  phone: null,
   gender: null,
-  ageRange: null,
-  hobby: null,
   photoOk: false,
 });
 
 describe("huggies checklist", () => {
+  it("orders consent → babyName → phone → gender", () => {
+    const f = empty();
+    expect(missingTextKeys(f)).toEqual(["consent", "babyName", "phone", "gender"]);
+    f.consent = true;
+    f.babyName = "Bin";
+    expect(missingTextKeys(f)[0]).toBe("phone");
+    f.phone = "0901234567";
+    expect(missingTextKeys(f)[0]).toBe("gender");
+  });
+
+  it("confirm summary includes SĐT not hobby", () => {
+    const f = empty();
+    Object.assign(f, {
+      consent: true,
+      babyName: "Bin",
+      phone: "0901234567",
+      gender: "girl",
+      photoOk: true,
+    });
+    const s = confirmSummary(f);
+    expect(s).toMatch(/SĐT|0901234567/);
+    expect(s).not.toMatch(/Sở thích|Tên trên video|Độ tuổi/);
+  });
+
   it("lists missing text keys in order and builds a VN hint", () => {
     const f = empty();
     expect(missingTextKeys(f)[0]).toBe("consent");
@@ -35,11 +56,9 @@ describe("huggies checklist", () => {
     expect(firstMissingHint(f, { termsUrl: "https://terms.example" })).toMatch(/đồng ý/i);
     f.consent = true;
     f.babyName = "Tủn";
-    expect(missingTextKeys(f)[0]).toBe("displayName");
-    f.displayName = "Tủn";
+    expect(missingTextKeys(f)[0]).toBe("phone");
+    f.phone = "0901234567";
     f.gender = "boy";
-    f.ageRange = "1-2";
-    f.hobby = "cars";
     expect(textFieldsComplete(f)).toBe(true);
     expect(missingTextKeys(f)).toEqual([]);
   });
@@ -80,57 +99,37 @@ describe("huggies checklist", () => {
     expect(firstMissingHint(f)).not.toMatch(/trả lời tự nhiên/i);
   });
 
-  it("hobby hint lists icons per hobby", () => {
+  it("phone hint mentions SĐT", () => {
     const f = empty();
-    Object.assign(f, {
-      consent: true,
-      babyName: "Tủn",
-      displayName: "Tun",
-      gender: "boy",
-      ageRange: "1-2",
-    });
+    Object.assign(f, { consent: true, babyName: "Tủn" });
     const hint = firstMissingHint(f);
-    expect(hint).toMatch(/🐾/);
-    expect(hint).toMatch(/Động vật/);
-    expect(hint).toMatch(/👑/);
-  });
-
-  it("hobby hint lists every HOBBIES label", () => {
-    const f = empty();
-    f.consent = true;
-    f.babyName = "Tủn";
-    f.displayName = "Tun";
-    f.gender = "boy";
-    f.ageRange = "1-2";
-    const hint = firstMissingHint(f);
-    for (const h of HOBBIES) {
-      expect(hint).toContain(h.label);
-    }
-    expect(hint).not.toMatch(/…|\.\.\./);
+    expect(hint).toMatch(/SĐT|điện thoại/i);
+    expect(hint).toMatch(/📱/);
   });
 
   it("confirmSummary lists all collected fields", () => {
     const f = empty();
     f.consent = true;
     f.babyName = "Tủn";
-    f.displayName = "Tun";
+    f.phone = "0901234567";
     f.gender = "boy";
-    f.ageRange = "1-2";
-    f.hobby = "cars";
     f.photoOk = true;
     const s = confirmSummary(f);
     expect(s).toMatch(/Tủn/);
-    expect(s).toMatch(/Tun/);
+    expect(s).toMatch(/0901234567/);
     expect(s).toMatch(/trai|Bé trai/i);
-    expect(s).toMatch(/1–2|1-2/);
-    expect(s).toMatch(/Xe hơi/);
     expect(s).toMatch(/Ảnh|ảnh/);
     expect(s).toMatch(/xác nhận|tạo video/i);
   });
 
   it("firstMissingHint asks for photo (not confirm) when text done and !photoOk", () => {
     const f = empty();
-    Object.assign(f, { consent: true, babyName: "Tủn", displayName: "Tun", gender: "boy", ageRange: "1-2", hobby: "cars" });
+    Object.assign(f, {
+      consent: true,
+      babyName: "Tủn",
+      phone: "0901234567",
+      gender: "boy",
+    });
     expect(firstMissingHint(f)).toMatch(/ảnh/);
     expect(firstMissingHint(f)).not.toMatch(/xác nhận/);
     f.photoOk = true;

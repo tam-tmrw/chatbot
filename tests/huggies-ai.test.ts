@@ -7,15 +7,15 @@ function llm(reply: string | Promise<string>): LlmProvider {
 }
 
 describe("extractFields", () => {
-  it("parses a fenced JSON object and drops an unknown hobby", async () => {
+  it("parses a fenced JSON object and rejects invalid phone", async () => {
     const out = await extractFields(
-      llm('```json\n{"babyName":"Bin","gender":"boy","hobby":"rocket","reply":"ok"}\n```'),
+      llm('```json\n{"babyName":"Bin","gender":"boy","phone":"123","reply":"ok"}\n```'),
       "baby_name",
       "bé tên Bin",
     );
     expect(out.babyName).toBe("Bin");
     expect(out.gender).toBe("boy");
-    expect(out.hobby).toBeUndefined();
+    expect(out.phone).toBeUndefined();
   });
 
   it("throws when the model exceeds the timeout", async () => {

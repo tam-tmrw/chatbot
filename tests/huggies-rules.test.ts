@@ -9,6 +9,7 @@ import {
   parseDisplayName,
   parseGenderToken,
   parseHobbyToken,
+  parsePhoneVn,
 } from "@/lib/huggies/validate";
 
 const passFacts = (): FaceFacts => ({
@@ -21,6 +22,20 @@ const passFacts = (): FaceFacts => ({
   pitch: 0,
   occluded: false,
   minEdge: 800,
+});
+
+describe("parsePhoneVn", () => {
+  it("accepts 0xxxxxxxxx and +84", () => {
+    expect(parsePhoneVn("0901234567")).toBe("0901234567");
+    expect(parsePhoneVn("+84901234567")).toBe("0901234567");
+    expect(parsePhoneVn("84901234567")).toBe("0901234567");
+    expect(parsePhoneVn("0901 234 567")).toBe("0901234567");
+  });
+  it("rejects short or junk", () => {
+    expect(parsePhoneVn("123")).toBeNull();
+    expect(parsePhoneVn("abcdefghij")).toBeNull();
+    expect(parsePhoneVn("")).toBeNull();
+  });
 });
 
 describe("huggies rules", () => {

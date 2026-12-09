@@ -113,3 +113,12 @@ export function parseHobbyToken(raw: string): HobbyId | null {
   if (!Number.isInteger(n) || n < 1 || n > HOBBIES.length) return null;
   return HOBBIES[n - 1].id;
 }
+
+export function parsePhoneVn(raw: string): string | null {
+  const digits = raw.replace(/[^\d+]/g, "");
+  let n = digits;
+  if (n.startsWith("+84")) n = "0" + n.slice(3);
+  else if (n.startsWith("84") && n.length === 11) n = "0" + n.slice(2);
+  if (!/^0\d{9}$/.test(n)) return null;
+  return n;
+}

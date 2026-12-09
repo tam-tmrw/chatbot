@@ -42,4 +42,17 @@ describe("demo access", () => {
     expect(hasDemoCookie(gated, "huggies")).toBe(true);
     expect(hasDemoCookie(gated, "hyundai")).toBe(false);
   });
+
+  it("sets the sliverspoon cookie", async () => {
+    process.env.SLIVERSPOON_ACCESS_CODE = "sp1234";
+    const ok = await POST(
+      new Request("http://localhost/api/demo-access", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ demo: "sliverspoon", code: "sp1234" }),
+      }),
+    );
+    expect(ok.status).toBe(204);
+    expect(ok.headers.get("set-cookie") ?? "").toContain("vi_demo_sliverspoon=1");
+  });
 });

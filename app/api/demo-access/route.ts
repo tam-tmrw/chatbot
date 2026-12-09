@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   }
   const demo = (body as { demo?: string }).demo;
   const code = (body as { code?: string }).code ?? "";
-  if (demo !== "hyundai" && demo !== "huggies") {
+  if (demo !== "hyundai" && demo !== "huggies" && demo !== "sliverspoon") {
     return Response.json({ error: "Bad demo" }, { status: 400 });
   }
   if (!codeMatches(demo as DemoId, code)) {

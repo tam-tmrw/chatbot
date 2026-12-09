@@ -5,7 +5,9 @@ import {
   settle,
   type MachineDeps,
 } from "@/lib/huggies/machine";
-import type { Session, TurnInput } from "@/lib/huggies/types";
+import { FORTUNE_IDS } from "@/lib/huggies/fortunes";
+import { promptFor } from "@/lib/huggies/copy";
+import type { Session } from "@/lib/huggies/types";
 
 function deps(over: Partial<MachineDeps> = {}): MachineDeps {
   return {
@@ -17,6 +19,10 @@ function deps(over: Partial<MachineDeps> = {}): MachineDeps {
     previewUrl: "https://s3.example/preview.jpg",
     learnMoreUrl: "https://huggies.example",
     termsUrl: "https://terms.example",
+    pickFortune: (ids) => ids[0] ?? FORTUNE_IDS[0],
+    shopUrl: "https://shop.example",
+    voucherCode: "HUGGIES-TET-DEMO",
+    voucherUrl: null,
     ...over,
   };
 }
@@ -33,7 +39,7 @@ async function toConfirm() {
     termsVersion: "huggies-video-2026-11",
   });
   const rigid = deps({ extract: undefined });
-  for (const text of ["1", "1", "Bin", "Bin", "1", "2", "1"]) {
+  for (const text of ["1", "1", "Bin", "0901234567", "1"]) {
     s = (await say(s, text, rigid)).session;
   }
   const photo = await applyTurn(
@@ -49,15 +55,15 @@ describe("huggies machine", () => {
   it("walks flow rigid path from welcome to confirm with numbers", async () => {
     const session = await toConfirm();
     expect(session.fields.babyName).toBe("Bin");
+    expect(session.fields.phone).toBe("0901234567");
     expect(session.fields.gender).toBe("boy");
-    expect(session.fields.hobby).toBe("cars");
     expect(session.fields.photoOk).toBe(true);
   });
 
-  it("does not overwrite babyName on display_name when extract mislabels", async () => {
+  it("does not overwrite babyName on phone when extract mislabels", async () => {
     const extract = vi.fn(async () => ({
       babyName: "Wrong",
-      displayName: "Bin",
+      phone: "0909999888",
     }));
     let s = freshSession({
       id: "s1",
@@ -68,21 +74,16 @@ describe("huggies machine", () => {
     s = (await say(s, "1")).session;
     s = (await say(s, "1")).session;
     s.fields.babyName = "Bé Bình";
-    s.step = "display_name";
-    const out = await applyTurn(
-      s,
-      { type: "text", text: "Bin" },
-      deps({ extract }),
-    );
+    s.step = "phone";
+    const out = await applyTurn(s, { type: "text", text: "sai số" }, deps({ extract }));
     expect(out.session.fields.babyName).toBe("Bé Bình");
-    expect(out.session.fields.displayName).toBe("Bin");
+    expect(out.session.fields.phone).toBe("0909999888");
   });
 
   it("jumps to the next missing field when extract fills several", async () => {
     const extract = vi.fn(async () => ({
       babyName: "Bin",
       gender: "boy" as const,
-      hobby: "cars" as const,
       reply: "dạ",
     }));
     let s = freshSession({
@@ -98,8 +99,8 @@ describe("huggies machine", () => {
       { type: "text", text: "bé tên Bin, con trai, thích xe" },
       deps({ extract }),
     );
-    expect(out.session.step).toBe("display_name");
-    expect(out.session.fields.hobby).toBe("cars");
+    expect(out.session.step).toBe("phone");
+    expect(out.session.fields.gender).toBe("boy");
     expect(out.messages.join(" ")).not.toContain("dạ");
   });
 
@@ -142,10 +143,10 @@ describe("huggies machine", () => {
     const out = await applyTurn(s, { type: "text", text: "Téo" }, deps({ extract }));
     expect(extract).not.toHaveBeenCalled();
     expect(out.session.fields.babyName).toBe("Téo");
-    expect(out.session.step).toBe("display_name");
+    expect(out.session.step).toBe("phone");
   });
 
-  it("treats oke nha / đồng ý as keep on display_name without re-asking", async () => {
+  it("accepts VN phone on phone step without LLM", async () => {
     const extract = vi.fn(async () => {
       throw new Error("should not run");
     });
@@ -158,13 +159,15 @@ describe("huggies machine", () => {
     s = (await say(s, "1")).session;
     s = (await say(s, "1")).session;
     s = (await say(s, "Tủn")).session;
-    expect(s.step).toBe("display_name");
-    const out = await applyTurn(s, { type: "text", text: "oke nha" }, deps({ extract }));
+    expect(s.step).toBe("phone");
+    const out = await applyTurn(
+      s,
+      { type: "text", text: "+84 901 234 567" },
+      deps({ extract }),
+    );
     expect(extract).not.toHaveBeenCalled();
-    expect(out.session.fields.displayName).toBe("Tủn");
+    expect(out.session.fields.phone).toBe("0901234567");
     expect(out.session.step).toBe("gender");
-    expect(out.messages.join(" ")).toMatch(/Tủn/);
-    expect(out.messages.join(" ")).not.toMatch(/Vui lòng cho mình biết tên bé/i);
   });
 
   it("creates one job and one stable video url", async () => {
@@ -223,7 +226,7 @@ describe("huggies machine", () => {
       mode: "flow",
       termsVersion: "huggies-video-2026-11",
     });
-    for (const text of ["1", "1", "Bin", "Bin", "1", "2", "1"]) {
+    for (const text of ["1", "1", "Bin", "0901234567", "1"]) {
       s = (await say(s, text)).session;
     }
     expect(s.step).toBe("photo");
@@ -246,7 +249,7 @@ describe("huggies machine", () => {
       mode: "flow",
       termsVersion: "huggies-video-2026-11",
     });
-    for (const text of ["1", "1", "Bin", "Bin", "1", "2", "1"]) {
+    for (const text of ["1", "1", "Bin", "0901234567", "1"]) {
       s = (await say(s, text)).session;
     }
     const aws = await applyTurn(s, { type: "image", qc: { awsError: true } }, deps());
@@ -295,7 +298,31 @@ describe("huggies machine", () => {
     expect(p.buttons).toEqual([]);
   });
 
-  it("zalo surface embeds numbered options and hides buttons", async () => {
+  it("consent prompt includes terms URL and phone purpose", async () => {
+    const s = freshSession({
+      id: "consent-url",
+      scenario: "success",
+      mode: "flow",
+      termsVersion: "t",
+    });
+    const started = await applyTurn(s, { type: "button", buttonId: "start" }, deps());
+    expect(started.session.step).toBe("consent");
+    expect(started.messages.join("\n")).toContain("https://terms.example");
+    expect(started.messages.join("\n")).toMatch(/SĐT|ưu đãi dùng thử/i);
+  });
+
+  it("edit menu edit_photo goes to photo with returnTo confirm", async () => {
+    let s = await toConfirm();
+    const rigid = deps({ extract: undefined });
+    s = (await applyTurn(s, { type: "button", buttonId: "edit" }, rigid)).session;
+    expect(s.editMenu).toBe(true);
+    const out = await applyTurn(s, { type: "button", buttonId: "edit_photo" }, rigid);
+    expect(out.session.step).toBe("photo");
+    expect(out.session.fields.photoOk).toBe(false);
+    expect(out.session.returnTo).toBe("confirm");
+  });
+
+  it("zalo surface returns chip buttons like other channels", async () => {
     const { promptFor } = await import("@/lib/huggies/copy");
     const s = freshSession({
       id: "z1",
@@ -305,24 +332,76 @@ describe("huggies machine", () => {
       termsVersion: "huggies-video-2026-11",
     });
     const welcome = promptFor(s);
-    expect(welcome.buttons).toEqual([]);
-    expect(welcome.text).toMatch(/1\.\s*.*Bắt đầu/);
-    const consent = await say(s, "1");
-    expect(consent.buttons).toEqual([]);
-    expect(consent.messages.join("\n")).toMatch(/1\.\s*.*Đồng ý/);
-    expect(consent.messages.join("\n")).toMatch(/2\.\s*.*điều khoản/i);
+    expect(welcome.buttons.map((b) => b.id)).toContain("start");
+    expect(welcome.text).not.toMatch(/gõ số tương ứng/i);
+    const started = await applyTurn(s, { type: "button", buttonId: "start" }, deps());
+    const consent = promptFor(started.session, { termsUrl: deps().termsUrl });
+    expect(consent.buttons.map((b) => b.id)).toContain("yes");
+    expect(consent.text).toContain(deps().termsUrl);
+    expect(consent.text).not.toMatch(/1\.\s*.*Đồng ý/);
   });
 
-  it("reports an empty video list without a url", async () => {
+  it("wires result to_conversion and voucher on conversion step", async () => {
     const ready = await toConfirm();
-    const started = await applyTurn(ready, { type: "text", text: "1" }, deps({ videoUrls: [] }));
-    const done = settle(started.session, deps({
+    let s = (await applyTurn(ready, { type: "text", text: "1" }, deps())).session;
+    s = settle(s, deps({ now: () => 1_700_000_000_000 + 3000 })).session;
+    expect(s.step).toBe("result");
+    s = (await applyTurn(s, { type: "button", buttonId: "to_conversion" }, deps())).session;
+    expect(s.step).toBe("conversion");
+    expect(promptFor(s).buttons.map((b) => b.id)).toEqual(["voucher", "shop", "replay"]);
+    const v = await applyTurn(s, { type: "button", buttonId: "voucher" }, deps());
+    expect(v.messages.join("\n")).toMatch(/HUGGIES-TET-DEMO/);
+    const shop = await applyTurn(s, { type: "button", buttonId: "shop" }, deps());
+    expect(shop.messages.join("\n")).toMatch(/https:\/\/shop\.example/);
+  });
+
+  it("empty video pool still reveals fortune at result", async () => {
+    const ready = await toConfirm();
+    const d = deps({
       videoUrls: [],
+      videoUrlsBoy: [],
+      videoUrlsGirl: [],
+    });
+    const started = await applyTurn(ready, { type: "text", text: "1" }, d);
+    const done = settle(started.session, {
+      ...d,
       now: () => 1_700_000_000_000 + 3000,
-    }));
-    expect(done.session.step).toBe("error");
+    });
+    expect(done.session.step).toBe("result");
+    expect(done.session.job?.fortuneId).toBe("hau_an");
     expect(done.session.job?.videoUrl).toBeNull();
-    expect(done.session.job?.errorCode).toBe("config");
+    expect(done.session.job?.errorCode).toBeNull();
+    expect(done.messages.join("\n")).toMatch(/Quẻ BÉ HÁU ĂN/);
     expect(done.messages.join(" ")).not.toContain("Error:");
+  });
+
+  it("settles with fortune copy and girl pool video", async () => {
+    const rigid = deps({ extract: undefined });
+    let s = freshSession({
+      id: "s-girl",
+      scenario: "success",
+      mode: "flow",
+      termsVersion: "huggies-video-2026-11",
+    });
+    for (const text of ["1", "1", "Bin", "0901234567", "2"]) {
+      s = (await say(s, text, rigid)).session;
+    }
+    s = (
+      await applyTurn(s, { type: "image", qc: { ok: true } }, rigid)
+    ).session;
+    const d = deps({
+      videoUrls: ["https://s3.example/fallback.mp4"],
+      videoUrlsBoy: ["https://s3.example/boy.mp4"],
+      videoUrlsGirl: ["https://s3.example/girl.mp4"],
+    });
+    const started = await applyTurn(s, { type: "button", buttonId: "confirm" }, d);
+    const done = settle(started.session, {
+      ...d,
+      now: () => 1_700_000_000_000 + 3000,
+    });
+    expect(done.session.step).toBe("result");
+    expect(done.session.job?.fortuneId).toBe("hau_an");
+    expect(done.session.job?.videoUrl).toBe("https://s3.example/girl.mp4");
+    expect(done.messages.join("\n")).toMatch(/Quẻ BÉ HÁU ĂN/);
   });
 });

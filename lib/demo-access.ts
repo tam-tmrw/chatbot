@@ -1,15 +1,17 @@
 import { timingSafeEqual } from "node:crypto";
 
-export type DemoId = "hyundai" | "huggies";
+export type DemoId = "hyundai" | "huggies" | "sliverspoon";
 
 const ENV: Record<DemoId, string> = {
   hyundai: "HYUNDAI_ACCESS_CODE",
   huggies: "HUGGIES_ACCESS_CODE",
+  sliverspoon: "SLIVERSPOON_ACCESS_CODE",
 };
 
 const NAMES: Record<DemoId, string> = {
   hyundai: "vi_demo_hyundai",
   huggies: "vi_demo_huggies",
+  sliverspoon: "vi_demo_sliverspoon",
 };
 
 export function cookieName(demo: DemoId): string {
