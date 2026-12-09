@@ -77,7 +77,7 @@ export async function POST(req: Request) {
       termsVersion: current.fields.termsVersion,
     });
     createHuggiesSession(next);
-    const prompt = promptFor(next);
+    const prompt = promptFor(next, { termsUrl: huggiesDeps(false).termsUrl });
     return Response.json({
       sessionId: next.id,
       step: next.step,

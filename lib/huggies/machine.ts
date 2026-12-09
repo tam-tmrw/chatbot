@@ -112,8 +112,12 @@ function nextIncomplete(session: Session): StepId {
   return "confirm";
 }
 
-function view(session: Session, extra: Partial<TurnResult> = {}): TurnResult {
-  const prompt = promptFor(session);
+function view(
+  session: Session,
+  extra: Partial<TurnResult> = {},
+  termsUrl?: string,
+): TurnResult {
+  const prompt = promptFor(session, termsUrl ? { termsUrl } : undefined);
   return {
     session,
     messages: extra.messages ?? [prompt.text],
@@ -123,13 +127,17 @@ function view(session: Session, extra: Partial<TurnResult> = {}): TurnResult {
   };
 }
 
-function advanceView(session: Session, fromStep: StepId): TurnResult {
-  const prompt = promptFor(session);
+function advanceView(session: Session, fromStep: StepId, termsUrl?: string): TurnResult {
+  const prompt = promptFor(session, termsUrl ? { termsUrl } : undefined);
   const ack = ackFor(fromStep, session);
-  return view(session, {
-    messages: ack ? [`${ack}\n\n${prompt.text}`] : [prompt.text],
-    buttons: prompt.buttons,
-  });
+  return view(
+    session,
+    {
+      messages: ack ? [`${ack}\n\n${prompt.text}`] : [prompt.text],
+      buttons: prompt.buttons,
+    },
+    termsUrl,
+  );
 }
 
 function norm(text?: string): string {
@@ -192,7 +200,7 @@ export function startVideoJob(session: Session, deps: MachineDeps): TurnResult {
   if (missing !== "confirm") {
     session.step = missing;
     session.editMenu = false;
-    return view(session);
+    return view(session, {}, deps.termsUrl);
   }
   if (!session.job) {
     session.job = {
@@ -212,7 +220,7 @@ export function startVideoJob(session: Session, deps: MachineDeps): TurnResult {
   }
   session.step = "processing";
   session.editMenu = false;
-  return view(session);
+  return view(session, {}, deps.termsUrl);
 }
 
 function confirmJob(session: Session, deps: MachineDeps): TurnResult {
@@ -241,13 +249,15 @@ function genderOf(input: TurnInput): Gender | null {
 }
 
 function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): TurnResult {
+  const v = (s: Session, extra: Partial<TurnResult> = {}) => view(s, extra, deps.termsUrl);
+  const av = (s: Session, fromStep: StepId) => advanceView(s, fromStep, deps.termsUrl);
   if (session.step === "processing") {
-    return view(session, {
+    return v(session, {
       messages: ["Video đang xử lý. Ba mẹ chờ mình một chút nhé."],
       buttons: [],
     });
   }
-  if (input.type === "image" && session.step !== "photo") return view(session);
+  if (input.type === "image" && session.step !== "photo") return v(session);
 
   const t = norm(input.text);
   switch (session.step) {
@@ -255,7 +265,7 @@ function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): Turn
       const start =
         input.buttonId === "start" || t === "1" || t === "bat dau" || t === "choi";
       if (!start) {
-        return view(session, {
+        return v(session, {
           messages: [
             session.channel === "messenger"
               ? "Ba mẹ bấm Bắt đầu hoặc gõ 1 giúp mình nhé."
@@ -264,7 +274,7 @@ function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): Turn
         });
       }
       session.step = "consent";
-      return view(session);
+      return v(session);
     }
     case "consent": {
       const choice =
@@ -281,61 +291,59 @@ function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): Turn
         session.fields.consent = true;
         session.fields.consentAt = new Date(deps.now()).toISOString();
         session.step = "baby_name";
-        return view(session);
+        return v(session);
       }
       if (choice === "terms") {
-        return view(session, {
-          messages: [`Điều khoản: ${deps.termsUrl}`, promptFor(session).text],
-        });
+        return v(session);
       }
       if (choice === "no") {
         session.step = "end";
-        return view(session);
+        return v(session);
       }
-      return view(session);
+      return v(session);
     }
     case "baby_name": {
       const name = parseBabyName(input.text ?? "");
       if (!name) {
-        return view(session, { messages: [gentleHint("baby_name")] });
+        return v(session, { messages: [gentleHint("baby_name")] });
       }
       const from = session.step;
       session.fields.babyName = name;
       go(session, "phone");
-      return advanceView(session, from);
+      return av(session, from);
     }
     case "phone": {
       const phone = parsePhoneVn(input.text ?? "");
       if (!phone) {
-        return view(session, { messages: [gentleHint("phone")] });
+        return v(session, { messages: [gentleHint("phone")] });
       }
       {
         const from = session.step;
         session.fields.phone = phone;
         go(session, "gender");
-        return advanceView(session, from);
+        return av(session, from);
       }
     }
     case "gender": {
       const gender = genderOf(input);
       if (!gender) {
-        return view(session, { messages: [gentleHint("gender")] });
+        return v(session, { messages: [gentleHint("gender")] });
       }
       {
         const from = session.step;
         session.fields.gender = gender;
         go(session, "photo");
-        return advanceView(session, from);
+        return av(session, from);
       }
     }
     case "photo": {
       if (input.type !== "image") {
-        return view(session, {
+        return v(session, {
           messages: ["Ba mẹ gửi 1 ảnh mặt bé rõ giúp mình nhé."],
         });
       }
       if (!input.qc || "awsError" in input.qc) {
-        return view(session, {
+        return v(session, {
           messages: [
             "Mình chưa kiểm tra được ảnh (lỗi dịch vụ nhận diện). Ba mẹ gửi lại hoặc thử ảnh JPG/PNG khác giúp mình nhé.",
           ],
@@ -349,7 +357,7 @@ function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): Turn
       }
       session.fields.photoOk = true;
       go(session, "confirm");
-      return view(session);
+      return v(session);
     }
     case "confirm": {
       const editTo: Record<string, StepId> = {
@@ -362,15 +370,24 @@ function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): Turn
           "1": "edit_name",
           "2": "edit_phone",
           "3": "edit_gender",
+          "4": "edit_photo",
         };
         const pick = input.buttonId ?? byNum[t];
+        if (pick === "edit_photo" || t === "4") {
+          session.fields.photoOk = false;
+          session.photoFails = 0;
+          session.returnTo = "confirm";
+          session.editMenu = false;
+          session.step = "photo";
+          return v(session);
+        }
         if (pick && editTo[pick]) {
           session.returnTo = "confirm";
           session.editMenu = false;
           session.step = editTo[pick];
-          return view(session);
+          return v(session);
         }
-        return view(session);
+        return v(session);
       }
       if (input.buttonId === "edit_photo" || t === "3") {
         session.fields.photoOk = false;
@@ -378,16 +395,16 @@ function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): Turn
         session.returnTo = "confirm";
         session.editMenu = false;
         session.step = "photo";
-        return view(session);
+        return v(session);
       }
       if (input.buttonId === "edit" || t === "2") {
         session.editMenu = true;
-        return view(session);
+        return v(session);
       }
       if (input.buttonId === "confirm" || t === "1" || isAffirmative(input.text ?? "")) {
         return confirmJob(session, deps);
       }
-      return view(session, { messages: [gentleHint("confirm")] });
+      return v(session, { messages: [gentleHint("confirm")] });
     }
     case "error": {
       const canRetry =
@@ -399,17 +416,17 @@ function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): Turn
         session.job!.readyAt = deps.now() + deps.delayMs;
         session.job!.announced = false;
         session.step = "processing";
-        return view(session);
+        return v(session);
       }
       if (input.buttonId === "cs" || t === "2" || (!canRetry && t === "1")) {
         session.step = "cs";
-        return view(session);
+        return v(session);
       }
       if (input.buttonId === "end" || t === "3" || (!canRetry && t === "2")) {
         session.step = "end";
-        return view(session);
+        return v(session);
       }
-      return view(session);
+      return v(session);
     }
     case "result": {
       if (
@@ -418,25 +435,25 @@ function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): Turn
         isAffirmative(input.text ?? "")
       ) {
         session.step = "conversion";
-        return view(session);
+        return v(session);
       }
       if (input.buttonId === "replay" || t === "2") {
-        return view(session, { restart: true });
+        return v(session, { restart: true });
       }
-      return view(session);
+      return v(session);
     }
     case "conversion": {
       if (input.buttonId === "voucher") {
-        const lines = [`Mã trial demo: ${deps.voucherCode}`];
+        const lines = [`Mã dùng thử demo: ${deps.voucherCode}`];
         if (deps.voucherUrl) lines.push(deps.voucherUrl);
-        return view(session, { messages: lines });
+        return v(session, { messages: lines });
       }
       if (input.buttonId === "shop") {
         const url = deps.shopUrl || deps.learnMoreUrl;
-        return view(session, { messages: [`Ba mẹ mua sắm Huggies tại: ${url}`] });
+        return v(session, { messages: [`Ba mẹ mua sắm Huggies tại: ${url}`] });
       }
       if (input.buttonId === "share") {
-        return view(session, {
+        return v(session, {
           messages: [
             "Cảm ơn ba mẹ đã chia sẻ! Chúc gia đình một năm mới nhiều niềm vui.",
           ],
@@ -445,21 +462,21 @@ function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): Turn
       if (input.buttonId === "download") {
         const url = session.job?.videoUrl;
         if (url) {
-          return view(session, { messages: [`Tải video của bé tại: ${url}`] });
+          return v(session, { messages: [`Tải video của bé tại: ${url}`] });
         }
-        return view(session, {
+        return v(session, {
           messages: [
             "Hiện chưa có file video — ba mẹ thử làm lại hoặc liên hệ tư vấn nhé.",
           ],
         });
       }
       if (input.buttonId === "replay") {
-        return view(session, { restart: true });
+        return v(session, { restart: true });
       }
-      return view(session);
+      return v(session);
     }
     default:
-      return view(session);
+      return v(session);
   }
 }
 
@@ -505,19 +522,19 @@ export async function applyTurn(
       if (applied && session.step !== "confirm") {
         session.step = nextIncomplete(session);
         session.editMenu = false;
-        return advanceView(session, from);
+        return advanceView(session, from, deps.termsUrl);
       }
       if (!applied) {
         // one soft tip only — avoid stacking tip + full form prompt (feels like a wall)
         return view(session, {
           messages: [extracted.reply ?? gentleHint(session.step)],
-        });
+        }, deps.termsUrl);
       }
     } catch {
       // LLM timeout / bad JSON → soft Vietnamese re-ask
       return view(session, {
         messages: [gentleHint(session.step)],
-      });
+      }, deps.termsUrl);
     }
   }
   return applyRigid(session, input, deps);
@@ -542,7 +559,7 @@ export function settle(inputSession: Session, deps: MachineDeps): TurnResult {
     session.job.errorCode = "render_fail";
     session.job.videoUrl = null;
     session.step = "error";
-    return view(session);
+    return view(session, {}, deps.termsUrl);
   }
   const gender = session.job.genderSnap ?? session.fields.gender;
   const pool = videoPoolForGender(gender, deps);
@@ -560,7 +577,7 @@ export function settle(inputSession: Session, deps: MachineDeps): TurnResult {
       messages: [
         `🎉 Quẻ của bé ${name}: ${card.label}\n${card.blessing}\n(Hiện chưa có video demo — ba mẹ xem quẻ và nhận ưu đãi nhé.)`,
       ],
-    });
+    }, deps.termsUrl);
   }
   session.job.videoUrl = deps.pickVideo(pool);
   session.job.previewUrl = deps.previewUrl;
@@ -571,5 +588,5 @@ export function settle(inputSession: Session, deps: MachineDeps): TurnResult {
     messages: [
       `🎉 Xong rồi ạ! Quẻ của bé ${name}: ${card.label}\n${card.blessing}\nBa mẹ xem video bên dưới nhé.`,
     ],
-  });
+  }, deps.termsUrl);
 }

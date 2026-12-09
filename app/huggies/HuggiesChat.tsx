@@ -14,8 +14,8 @@ type Job = { videoUrl?: string | null; previewUrl?: string | null };
 type DemoChannel = "zalo" | "messenger";
 
 const CHANNEL_LABELS: Record<DemoChannel, string> = {
-  zalo: "Zalo (text / số)",
-  messenger: "Messenger (button)",
+  zalo: "Zalo",
+  messenger: "Messenger",
 };
 
 function cleanAssistantText(
@@ -25,9 +25,6 @@ function cleanAssistantText(
   hasChips: boolean,
 ): string {
   if (channel === "zalo" || !hasChips) return text;
-  if (step === "consent") {
-    return "Trước khi bắt đầu, mình cần ba mẹ đồng ý Điều khoản sử dụng ảnh để tạo video.";
-  }
   if (step === "gender") {
     return "Bé nhà mình là bé trai hay bé gái ạ?";
   }

@@ -297,6 +297,30 @@ describe("huggies machine", () => {
     expect(p.buttons).toEqual([]);
   });
 
+  it("consent prompt includes terms URL and phone purpose", async () => {
+    const s = freshSession({
+      id: "consent-url",
+      scenario: "success",
+      mode: "flow",
+      termsVersion: "t",
+    });
+    const started = await applyTurn(s, { type: "button", buttonId: "start" }, deps());
+    expect(started.session.step).toBe("consent");
+    expect(started.messages.join("\n")).toContain("https://terms.example");
+    expect(started.messages.join("\n")).toMatch(/SĐT|ưu đãi dùng thử/i);
+  });
+
+  it("edit menu edit_photo goes to photo with returnTo confirm", async () => {
+    let s = await toConfirm();
+    const rigid = deps({ extract: undefined });
+    s = (await applyTurn(s, { type: "button", buttonId: "edit" }, rigid)).session;
+    expect(s.editMenu).toBe(true);
+    const out = await applyTurn(s, { type: "button", buttonId: "edit_photo" }, rigid);
+    expect(out.session.step).toBe("photo");
+    expect(out.session.fields.photoOk).toBe(false);
+    expect(out.session.returnTo).toBe("confirm");
+  });
+
   it("zalo surface returns chip buttons like other channels", async () => {
     const { promptFor } = await import("@/lib/huggies/copy");
     const s = freshSession({
@@ -310,8 +334,9 @@ describe("huggies machine", () => {
     expect(welcome.buttons.map((b) => b.id)).toContain("start");
     expect(welcome.text).not.toMatch(/gõ số tương ứng/i);
     const started = await applyTurn(s, { type: "button", buttonId: "start" }, deps());
-    const consent = promptFor(started.session);
+    const consent = promptFor(started.session, { termsUrl: deps().termsUrl });
     expect(consent.buttons.map((b) => b.id)).toContain("yes");
+    expect(consent.text).toContain(deps().termsUrl);
     expect(consent.text).not.toMatch(/1\.\s*.*Đồng ý/);
   });
 

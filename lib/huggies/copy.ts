@@ -1,4 +1,7 @@
+import { consentPrompt } from "@/lib/huggies/checklist";
 import type { Button, DemoChannel, QcReason, Session } from "@/lib/huggies/types";
+
+export type PromptForOpts = { termsUrl?: string };
 
 const QC_COPY: Record<QcReason, string> = {
   no_face: "Không thấy rõ mặt bé",
@@ -85,7 +88,10 @@ export function gentleHint(step: Session["step"]): string {
   }
 }
 
-export function promptFor(session: Session): { text: string; buttons: Button[] } {
+export function promptFor(
+  session: Session,
+  opts?: PromptForOpts,
+): { text: string; buttons: Button[] } {
   const f = session.fields;
   const ch: DemoChannel = session.channel ?? "zalo";
   switch (session.step) {
@@ -108,7 +114,7 @@ export function promptFor(session: Session): { text: string; buttons: Button[] }
     case "consent":
       return surface(
         ch,
-        "Trước khi bắt đầu, mình cần ba mẹ đồng ý Điều khoản sử dụng ảnh để tạo video. Ba mẹ chọn giúp mình nhé.",
+        consentPrompt(opts?.termsUrl ?? "#"),
         [
           { id: "yes", label: withIcon("✅", "Đồng ý") },
           { id: "terms", label: withIcon("📄", "Xem điều khoản") },
@@ -122,7 +128,7 @@ export function promptFor(session: Session): { text: string; buttons: Button[] }
       };
     case "phone":
       return {
-        text: "Ba mẹ cho mình xin số điện thoại liên hệ nhận ưu đãi trial nhé (ví dụ: 0901234567).",
+        text: "Ba mẹ cho mình xin số điện thoại liên hệ nhận ưu đãi dùng thử nhé (ví dụ: 0901234567).",
         buttons: [],
       };
     case "gender":
@@ -194,7 +200,7 @@ export function promptFor(session: Session): { text: string; buttons: Button[] }
       };
     case "conversion":
       return surface(ch, "Ba mẹ chọn bước tiếp theo nhé:", [
-        { id: "voucher", label: withIcon("🎫", "Xem mã trial") },
+        { id: "voucher", label: withIcon("🎫", "Xem mã dùng thử") },
         { id: "shop", label: withIcon("🛒", "Mua sắm Huggies") },
         { id: "share", label: withIcon("📤", "Chia sẻ") },
         { id: "download", label: withIcon("⬇️", "Tải video") },
