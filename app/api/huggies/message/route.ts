@@ -73,7 +73,7 @@ export async function POST(req: Request) {
       id: crypto.randomUUID(),
       scenario: current.scenario,
       channel: current.channel,
-      mode: current.mode,
+      mode: "flow",
       termsVersion: current.fields.termsVersion,
     });
     createHuggiesSession(next);
