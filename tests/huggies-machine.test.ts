@@ -326,16 +326,53 @@ describe("huggies machine", () => {
     expect(v.messages.join("\n")).toMatch(/HUGGIES-TET-DEMO/);
   });
 
-  it("reports an empty video list without a url", async () => {
+  it("empty video pool still reveals fortune at result", async () => {
     const ready = await toConfirm();
-    const started = await applyTurn(ready, { type: "text", text: "1" }, deps({ videoUrls: [] }));
-    const done = settle(started.session, deps({
+    const d = deps({
       videoUrls: [],
+      videoUrlsBoy: [],
+      videoUrlsGirl: [],
+    });
+    const started = await applyTurn(ready, { type: "text", text: "1" }, d);
+    const done = settle(started.session, {
+      ...d,
       now: () => 1_700_000_000_000 + 3000,
-    }));
-    expect(done.session.step).toBe("error");
+    });
+    expect(done.session.step).toBe("result");
+    expect(done.session.job?.fortuneId).toBe("hau_an");
     expect(done.session.job?.videoUrl).toBeNull();
-    expect(done.session.job?.errorCode).toBe("config");
+    expect(done.session.job?.errorCode).toBeNull();
+    expect(done.messages.join("\n")).toMatch(/Quẻ BÉ HÁU ĂN/);
     expect(done.messages.join(" ")).not.toContain("Error:");
+  });
+
+  it("settles with fortune copy and girl pool video", async () => {
+    const rigid = deps({ extract: undefined });
+    let s = freshSession({
+      id: "s-girl",
+      scenario: "success",
+      mode: "flow",
+      termsVersion: "huggies-video-2026-11",
+    });
+    for (const text of ["1", "1", "Bin", "0901234567", "2"]) {
+      s = (await say(s, text, rigid)).session;
+    }
+    s = (
+      await applyTurn(s, { type: "image", qc: { ok: true } }, rigid)
+    ).session;
+    const d = deps({
+      videoUrls: ["https://s3.example/fallback.mp4"],
+      videoUrlsBoy: ["https://s3.example/boy.mp4"],
+      videoUrlsGirl: ["https://s3.example/girl.mp4"],
+    });
+    const started = await applyTurn(s, { type: "button", buttonId: "confirm" }, d);
+    const done = settle(started.session, {
+      ...d,
+      now: () => 1_700_000_000_000 + 3000,
+    });
+    expect(done.session.step).toBe("result");
+    expect(done.session.job?.fortuneId).toBe("hau_an");
+    expect(done.session.job?.videoUrl).toBe("https://s3.example/girl.mp4");
+    expect(done.messages.join("\n")).toMatch(/Quẻ BÉ HÁU ĂN/);
   });
 });

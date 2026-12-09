@@ -40,7 +40,7 @@ export type GuideDeps = MachineDeps & {
 
 const HISTORY_MAX = 8;
 const END_MSG = "Cảm ơn ba mẹ đã ghé. Khi nào muốn tạo video cho bé, nhắn mình lại nhé.";
-const POST_STEPS = ["result", "error", "cs"];
+const POST_STEPS = ["result", "conversion", "error", "cs"];
 
 function pushHistory(session: Session, role: "user" | "assistant", content: string) {
   session.guideHistory = [...session.guideHistory, { role, content }].slice(-HISTORY_MAX);

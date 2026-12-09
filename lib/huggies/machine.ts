@@ -1,6 +1,7 @@
 import { foldVn } from "@/lib/conversation/flow";
 import { ackFor, gentleHint, promptFor, qcUserCopy } from "@/lib/huggies/copy";
 import type { FortuneId } from "@/lib/huggies/fortunes";
+import { FORTUNE_IDS, fortuneById } from "@/lib/huggies/fortunes";
 import { parseGenderInput } from "@/lib/huggies/gender";
 import type {
   DemoChannel,
@@ -545,17 +546,30 @@ export function settle(inputSession: Session, deps: MachineDeps): TurnResult {
   }
   const gender = session.job.genderSnap ?? session.fields.gender;
   const pool = videoPoolForGender(gender, deps);
+  session.job.fortuneId = deps.pickFortune(FORTUNE_IDS);
+  const card = fortuneById(session.job.fortuneId);
+  session.job.templateId = `tpl_${session.job.fortuneId}_v1`;
+  const name = session.fields.babyName ?? "";
   if (pool.length === 0) {
-    session.job.status = "error";
-    session.job.errorCode = "config";
     session.job.videoUrl = null;
-    session.step = "error";
-    return view(session);
+    session.job.previewUrl = deps.previewUrl;
+    session.job.status = "done";
+    session.job.errorCode = null;
+    session.step = "result";
+    return view(session, {
+      messages: [
+        `🎉 Quẻ của bé ${name}: ${card.label}\n${card.blessing}\n(Hiện chưa có video demo — ba mẹ xem quẻ và nhận ưu đãi nhé.)`,
+      ],
+    });
   }
   session.job.videoUrl = deps.pickVideo(pool);
   session.job.previewUrl = deps.previewUrl;
   session.job.status = "done";
   session.job.errorCode = null;
   session.step = "result";
-  return view(session);
+  return view(session, {
+    messages: [
+      `🎉 Xong rồi ạ! Quẻ của bé ${name}: ${card.label}\n${card.blessing}\nBa mẹ xem video bên dưới nhé.`,
+    ],
+  });
 }

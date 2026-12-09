@@ -222,13 +222,18 @@ describe("applyGuideTurn", () => {
     expect(out.messages.join(" ")).toMatch(/Cảm ơn/);
   });
 
-  it("delegates result-step replay and learn to the machine", async () => {
+  it("delegates result-step replay and conversion voucher to the machine", async () => {
     const s = freshSession({ id: "g10", mode: "guide", termsVersion: "t" });
     s.step = "result";
     const replay = await applyGuideTurn(s, { type: "button", buttonId: "replay" }, baseDeps());
     expect(replay.restart).toBe(true);
-    const learn = await applyGuideTurn(s, { type: "button", buttonId: "learn" }, baseDeps());
-    expect(learn.messages).toEqual(["#"]);
+    s.step = "conversion";
+    const voucher = await applyGuideTurn(
+      s,
+      { type: "button", buttonId: "voucher" },
+      baseDeps({ voucherCode: "HUGGIES-TET-DEMO" }),
+    );
+    expect(voucher.messages.join("\n")).toMatch(/HUGGIES-TET-DEMO/);
   });
 
   it("does not end when the LLM reply merely contains an exit word", async () => {
