@@ -12,16 +12,10 @@ type Bubble = {
 };
 type Job = { videoUrl?: string | null; previewUrl?: string | null };
 type DemoChannel = "zalo" | "messenger";
-type DemoMode = "flow" | "guide";
 
 const CHANNEL_LABELS: Record<DemoChannel, string> = {
   zalo: "Zalo (text / số)",
   messenger: "Messenger (button)",
-};
-
-const MODE_LABELS: Record<DemoMode, string> = {
-  flow: "Flow chatbot",
-  guide: "AI guide",
 };
 
 function cleanAssistantText(
@@ -74,9 +68,7 @@ function renderTextWithLinks(text: string) {
 }
 
 export function HuggiesChat() {
-  const [mode, setMode] = useState<DemoMode>("flow");
   const [channel, setChannel] = useState<DemoChannel>("zalo");
-  const [draftMode, setDraftMode] = useState<DemoMode>("flow");
   const [draftChannel, setDraftChannel] = useState<DemoChannel>("zalo");
   const [configOpen, setConfigOpen] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -106,13 +98,13 @@ export function HuggiesChat() {
     threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight });
   }, [bubbles, buttons, job, step]);
 
-  async function start(nextMode: DemoMode, nextChannel: DemoChannel) {
+  async function start(nextChannel: DemoChannel) {
     setBusy(true);
     setError(null);
     const res = await fetch("/api/huggies/session", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ mode: nextMode, channel: nextChannel }),
+      body: JSON.stringify({ channel: nextChannel }),
     });
     setBusy(false);
     if (!res.ok) {
@@ -122,7 +114,6 @@ export function HuggiesChat() {
     const data = await res.json();
     setSessionId(data.sessionId);
     setChannel(data.channel === "messenger" ? "messenger" : "zalo");
-    setMode(data.mode === "guide" ? "guide" : "flow");
     setStep(data.step ?? "welcome");
     setBubbles(
       (data.messages as string[]).map((line) => ({
@@ -136,13 +127,12 @@ export function HuggiesChat() {
   }
 
   useEffect(() => {
-    void start("flow", "zalo");
+    void start("zalo");
   }, []);
 
   function applyPayload(
     data: {
       sessionId: string;
-      mode?: DemoMode;
       messages?: string[];
       buttons?: Btn[];
       step?: string;
@@ -155,7 +145,6 @@ export function HuggiesChat() {
     if (data.restart) {
       setSessionId(data.sessionId);
       setStep(data.step ?? "welcome");
-      if (data.mode) setMode(data.mode === "guide" ? "guide" : "flow");
       setBubbles(
         (data.messages ?? []).map((line) => ({
           role: "assistant" as const,
@@ -168,7 +157,6 @@ export function HuggiesChat() {
       return;
     }
     setSessionId(data.sessionId);
-    if (data.mode) setMode(data.mode === "guide" ? "guide" : "flow");
     if (data.step) setStep(data.step);
     const resultVideo =
       data.step === "result" ? (data.job?.videoUrl ?? undefined) : undefined;
@@ -242,7 +230,7 @@ export function HuggiesChat() {
     setBusy(false);
     if (res.status === 404) {
       setError("Phiên demo đã hết — đang tạo lại…");
-      await start(mode, channel);
+      await start(channel);
       return;
     }
     if (!res.ok) {
@@ -253,7 +241,7 @@ export function HuggiesChat() {
   }
 
   function pickFile(file: File) {
-    if (mode === "guide" && step !== "photo") return;
+    if (step !== "photo") return;
     const imageUrl = URL.createObjectURL(file);
     urls.current.push(imageUrl);
     const reader = new FileReader();
@@ -276,14 +264,10 @@ export function HuggiesChat() {
       ? summaryRows(lastConfirm.text)
       : [];
   const choiceGrid =
-    channel === "messenger" &&
-    mode === "flow" &&
-    (step === "gender" || step === "consent");
-  const showChips = channel === "messenger" && buttons.length > 0;
-  // Guide uses composer camera click like Flow/Zalo — dropzone only for Messenger mock.
+    channel === "messenger" && (step === "gender" || step === "consent");
+  const showChips = buttons.length > 0;
   const showDropzone = step === "photo" && channel === "messenger";
-  const guidePhotoLocked = step !== "photo";
-  const modeShort = mode === "guide" ? "AI guide" : "Flow";
+  const photoLocked = step !== "photo";
   const channelShort =
     channel === "zalo" ? "Demo Zalo · text/số" : "Demo Messenger · button";
 
@@ -293,9 +277,7 @@ export function HuggiesChat() {
         <div className="chat-header-row">
           <div className="chat-header-titles">
             <strong>Huggies</strong>
-            <span>
-              {modeShort} · {channelShort}
-            </span>
+            <span>{channelShort}</span>
           </div>
           <button
             type="button"
@@ -304,7 +286,6 @@ export function HuggiesChat() {
             aria-expanded={configOpen}
             onClick={() => {
               setDraftChannel(channel);
-              setDraftMode(mode);
               setConfigOpen((open) => !open);
             }}
           >
@@ -350,21 +331,6 @@ export function HuggiesChat() {
                 </label>
               ))}
             </fieldset>
-            <fieldset className="hg-fieldset">
-              <legend>Mode</legend>
-              {(Object.keys(MODE_LABELS) as DemoMode[]).map((key) => (
-                <label key={key} className="hg-radio">
-                  <input
-                    type="radio"
-                    name="mode"
-                    checked={draftMode === key}
-                    onChange={() => setDraftMode(key)}
-                  />
-                  <span>{MODE_LABELS[key]}</span>
-                  <code>{key}</code>
-                </label>
-              ))}
-            </fieldset>
             <div className="hg-config-actions">
               <button type="button" className="hg-chip" onClick={() => setConfigOpen(false)}>
                 Huỷ
@@ -373,10 +339,9 @@ export function HuggiesChat() {
                 type="button"
                 className="hg-chip hg-chip-primary"
                 onClick={() => {
-                  setMode(draftMode);
                   setChannel(draftChannel);
                   setConfigOpen(false);
-                  void start(draftMode, draftChannel);
+                  void start(draftChannel);
                 }}
               >
                 Áp dụng
@@ -531,9 +496,9 @@ export function HuggiesChat() {
           type="button"
           className={step === "photo" ? "hg-photo-btn hg-photo-btn-active" : "hg-photo-btn"}
           aria-label="Gửi ảnh bé"
-          disabled={busy || guidePhotoLocked}
+          disabled={busy || photoLocked}
           onClick={() => {
-            if (guidePhotoLocked) return;
+            if (photoLocked) return;
             fileRef.current?.click();
           }}
         >
@@ -552,7 +517,7 @@ export function HuggiesChat() {
           placeholder={
             step === "photo"
               ? "Gửi ảnh bằng nút camera…"
-              : channel === "zalo" && mode === "flow"
+              : channel === "zalo"
                 ? "Gõ số hoặc tin nhắn…"
                 : "Nhắn gì đó…"
           }
