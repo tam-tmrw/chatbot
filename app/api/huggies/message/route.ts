@@ -96,6 +96,7 @@ export async function POST(req: Request) {
     mode: result.session.mode,
     messages: result.messages,
     buttons: result.buttons,
+    gender: result.session.fields.gender ?? null,
     jobId: result.jobId,
     job: result.session.job ?? null,
     restart: false,

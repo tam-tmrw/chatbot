@@ -132,7 +132,7 @@ export function promptFor(
         buttons: [],
       };
     case "gender":
-      return surface(ch, "Bé nhà mình là bé trai hay bé gái ạ?", [
+      return surface(ch, "Bé nhà mình là bé trai hay bé gái ạ? Ba mẹ chọn giúp mình nhé:", [
         { id: "boy", label: withIcon("👦", "Bé trai") },
         { id: "girl", label: withIcon("👧", "Bé gái") },
       ]);
@@ -200,10 +200,8 @@ export function promptFor(
       };
     case "conversion":
       return surface(ch, "Ba mẹ chọn bước tiếp theo nhé:", [
-        { id: "voucher", label: withIcon("🎫", "Xem mã dùng thử") },
-        { id: "shop", label: withIcon("🛒", "Mua sắm Huggies") },
-        { id: "share", label: withIcon("📤", "Chia sẻ") },
-        { id: "download", label: withIcon("⬇️", "Tải video") },
+        { id: "voucher", label: withIcon("🎫", "Mã dùng thử") },
+        { id: "shop", label: withIcon("🛒", "Mua sắm cùng Huggies") },
         { id: "replay", label: withIcon("🔄", "Làm lại") },
       ]);
     case "end":

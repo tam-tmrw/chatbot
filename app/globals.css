@@ -109,6 +109,12 @@ main {
   gap: 8px;
 }
 
+/* The thread scrolls; its children must never be shrunk by flex. Any child with
+   overflow:hidden (chips menu, media card) otherwise collapses to height 0. */
+.chat-thread > * {
+  flex-shrink: 0;
+}
+
 .bubble {
   max-width: 75%;
   padding: 8px 12px;
@@ -235,7 +241,8 @@ main {
   border-top: 1px solid #ddd;
 }
 
-.chat-composer input {
+.chat-composer input[type="text"],
+.chat-composer input:not([type]) {
   flex: 1;
   padding: 10px 14px;
   border: 1px solid #ccd0d5;
@@ -244,11 +251,12 @@ main {
   outline: none;
 }
 
-.chat-composer input:focus {
+.chat-composer input[type="text"]:focus,
+.chat-composer input:not([type]):focus {
   border-color: var(--user-bubble);
 }
 
-.chat-composer button {
+.chat-composer button[type="submit"] {
   padding: 10px 16px;
   border: none;
   border-radius: 20px;
@@ -258,7 +266,7 @@ main {
   cursor: pointer;
 }
 
-.chat-composer button:disabled {
+.chat-composer button[type="submit"]:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -644,6 +652,73 @@ main {
   gap: 8px;
 }
 
+/* Zalo OA list template: vertical rows + chevron (matches OA option cards). */
+.hg-zalo-menu {
+  align-self: flex-start;
+  width: min(100%, 280px);
+  max-width: 75%;
+  margin: 0 0 4px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--assistant-bubble);
+  border: none;
+  border-radius: 16px;
+  border-bottom-left-radius: 4px;
+  overflow: hidden;
+}
+
+.hg-zalo-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 13px 14px;
+  border: none;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hg-zalo-menu-item:first-child {
+  border-top: none;
+}
+
+.hg-zalo-menu-item:hover:not(:disabled),
+.hg-zalo-menu-item:active:not(:disabled) {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.hg-zalo-menu-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.hg-zalo-menu-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.hg-zalo-menu-chevron {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  margin-right: 2px;
+  border-right: 1.5px solid #8a8d91;
+  border-top: 1.5px solid #8a8d91;
+  transform: rotate(45deg);
+  font-size: 0;
+  line-height: 0;
+}
+
 .hg-chips {
   display: flex;
   flex-wrap: wrap;
@@ -656,6 +731,7 @@ main {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+  max-width: min(100%, 360px);
 }
 
 .hg-chip {
@@ -674,6 +750,9 @@ main {
 
 .hg-chips-grid .hg-chip {
   border-radius: 12px;
+  min-height: 48px;
+  padding: 12px 14px;
+  font-size: 0.95rem;
 }
 
 .hg-chip:hover:not(:disabled) {
@@ -808,19 +887,13 @@ main {
 }
 
 .hg-composer {
+  position: relative;
   align-items: center;
 }
 
-.hg-file-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-}
-
 .hg-photo-btn {
-  flex-shrink: 0;
+  position: relative;
+  flex: 0 0 auto;
   width: 42px;
   height: 42px;
   border: 1px solid #d0d5dd;
@@ -831,7 +904,6 @@ main {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  padding: 0;
 }
 
 .hg-photo-btn-active {

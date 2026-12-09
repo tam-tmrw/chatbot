@@ -452,24 +452,6 @@ function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): Turn
         const url = deps.shopUrl || deps.learnMoreUrl;
         return v(session, { messages: [`Ba mẹ mua sắm Huggies tại: ${url}`] });
       }
-      if (input.buttonId === "share") {
-        return v(session, {
-          messages: [
-            "Cảm ơn ba mẹ đã chia sẻ! Chúc gia đình một năm mới nhiều niềm vui.",
-          ],
-        });
-      }
-      if (input.buttonId === "download") {
-        const url = session.job?.videoUrl;
-        if (url) {
-          return v(session, { messages: [`Tải video của bé tại: ${url}`] });
-        }
-        return v(session, {
-          messages: [
-            "Hiện chưa có file video — ba mẹ thử làm lại hoặc liên hệ tư vấn nhé.",
-          ],
-        });
-      }
       if (input.buttonId === "replay") {
         return v(session, { restart: true });
       }

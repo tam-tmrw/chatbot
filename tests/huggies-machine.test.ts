@@ -6,6 +6,7 @@ import {
   type MachineDeps,
 } from "@/lib/huggies/machine";
 import { FORTUNE_IDS } from "@/lib/huggies/fortunes";
+import { promptFor } from "@/lib/huggies/copy";
 import type { Session } from "@/lib/huggies/types";
 
 function deps(over: Partial<MachineDeps> = {}): MachineDeps {
@@ -347,8 +348,11 @@ describe("huggies machine", () => {
     expect(s.step).toBe("result");
     s = (await applyTurn(s, { type: "button", buttonId: "to_conversion" }, deps())).session;
     expect(s.step).toBe("conversion");
+    expect(promptFor(s).buttons.map((b) => b.id)).toEqual(["voucher", "shop", "replay"]);
     const v = await applyTurn(s, { type: "button", buttonId: "voucher" }, deps());
     expect(v.messages.join("\n")).toMatch(/HUGGIES-TET-DEMO/);
+    const shop = await applyTurn(s, { type: "button", buttonId: "shop" }, deps());
+    expect(shop.messages.join("\n")).toMatch(/https:\/\/shop\.example/);
   });
 
   it("empty video pool still reveals fortune at result", async () => {

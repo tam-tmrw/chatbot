@@ -12,6 +12,12 @@ type Bubble = {
 };
 type Job = { videoUrl?: string | null; previewUrl?: string | null };
 type DemoChannel = "zalo" | "messenger";
+type Gender = "boy" | "girl" | null;
+
+const DEMO_PHOTOS = {
+  boy: "/huggies/demo-baby-boy.jpg",
+  girl: "/huggies/demo-baby-girl.jpg",
+} as const;
 
 const CHANNEL_LABELS: Record<DemoChannel, string> = {
   zalo: "Zalo",
@@ -73,12 +79,12 @@ export function HuggiesChat() {
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [buttons, setButtons] = useState<Btn[]>([]);
   const [text, setText] = useState("");
+  const [gender, setGender] = useState<Gender>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const urls = useRef<string[]>([]);
   const sessionIdRef = useRef<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const threadRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -133,12 +139,14 @@ export function HuggiesChat() {
       messages?: string[];
       buttons?: Btn[];
       step?: string;
+      gender?: Gender;
       jobId?: string | null;
       job?: Job | null;
       restart?: boolean;
     },
     user?: Bubble,
   ) {
+    setGender(data.gender ?? null);
     if (data.restart) {
       setSessionId(data.sessionId);
       setStep(data.step ?? "welcome");
@@ -253,6 +261,21 @@ export function HuggiesChat() {
     reader.readAsDataURL(file);
   }
 
+  // ponytail: pitch hotfix — the camera sends a bundled photo matching the
+  // chosen gender instead of opening the OS picker, so a demo never stalls on
+  // file selection. Upgrade path: restore the <input type="file"> afterwards.
+  async function sendDemoPhoto() {
+    if (step !== "photo" || busy) return;
+    const url = gender === "girl" ? DEMO_PHOTOS.girl : DEMO_PHOTOS.boy;
+    const res = await fetch(url);
+    if (!res.ok) {
+      setError("Không tải được ảnh demo");
+      return;
+    }
+    const blob = await res.blob();
+    pickFile(new File([blob], url.split("/").pop() ?? "demo.jpg", { type: "image/jpeg" }));
+  }
+
   const lastConfirm = [...bubbles]
     .reverse()
     .find((b) => b.role === "assistant" && b.step === "confirm");
@@ -260,13 +283,15 @@ export function HuggiesChat() {
     channel === "messenger" && step === "confirm" && lastConfirm
       ? summaryRows(lastConfirm.text)
       : [];
+  // Messenger: chip / 2-up grid. Zalo: OA vertical list (+ chevron) for every choice step.
   const choiceGrid =
     channel === "messenger" && (step === "gender" || step === "consent");
   const showChips = buttons.length > 0;
+  const zaloMenu = channel === "zalo" && showChips;
   const showDropzone = step === "photo" && channel === "messenger";
   const photoLocked = step !== "photo";
   const channelShort =
-    channel === "zalo" ? "Demo Zalo · text/số" : "Demo Messenger · button";
+    channel === "zalo" ? "Demo Zalo · menu" : "Demo Messenger · button";
 
   return (
     <div className={`chat-shell hg-shell hg-channel-${channel}`}>
@@ -431,7 +456,7 @@ export function HuggiesChat() {
           <button
             type="button"
             className="hg-dropzone"
-            onClick={() => fileRef.current?.click()}
+            onClick={() => void sendDemoPhoto()}
             disabled={busy}
           >
             <span className="hg-dropzone-icon" aria-hidden>
@@ -442,7 +467,28 @@ export function HuggiesChat() {
           </button>
         ) : null}
 
-        {showChips ? (
+        {zaloMenu ? (
+          <div className="hg-zalo-menu" role="list" aria-label="Lựa chọn">
+            {buttons.map((button) => (
+              <button
+                key={button.id}
+                type="button"
+                role="listitem"
+                className="hg-zalo-menu-item"
+                disabled={busy}
+                onClick={() =>
+                  void send(
+                    { type: "button", buttonId: button.id },
+                    { role: "user", text: button.label },
+                  )
+                }
+              >
+                <span className="hg-zalo-menu-label">{button.label}</span>
+                <span className="hg-zalo-menu-chevron" aria-hidden />
+              </button>
+            ))}
+          </div>
+        ) : showChips ? (
           <div className={choiceGrid ? "hg-chips hg-chips-grid" : "hg-chips"}>
             {buttons.map((button) => (
               <button
@@ -476,28 +522,13 @@ export function HuggiesChat() {
           void send({ type: "text", text: value }, { role: "user", text: value });
         }}
       >
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/jpeg,image/png"
-          className="hg-file-hidden"
-          aria-hidden
-          tabIndex={-1}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) pickFile(file);
-          }}
-        />
         <button
           type="button"
           className={step === "photo" ? "hg-photo-btn hg-photo-btn-active" : "hg-photo-btn"}
           aria-label="Gửi ảnh bé"
+          title={photoLocked ? "Chỉ dùng khi đến bước gửi ảnh" : "Gửi ảnh bé"}
           disabled={busy || photoLocked}
-          onClick={() => {
-            if (photoLocked) return;
-            fileRef.current?.click();
-          }}
+          onClick={() => void sendDemoPhoto()}
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
             <path

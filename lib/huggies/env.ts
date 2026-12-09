@@ -1,7 +1,5 @@
 import { getLlmProvider } from "@/lib/llm";
 import { extractContextFrom, extractFields } from "@/lib/huggies/ai";
-import type { FortuneId } from "@/lib/huggies/fortunes";
-import { FORTUNE_IDS } from "@/lib/huggies/fortunes";
 import type { MachineDeps } from "@/lib/huggies/machine";
 import type { Session, StepId } from "@/lib/huggies/types";
 
@@ -46,8 +44,9 @@ export function huggiesDeps(ai: boolean): MachineDeps {
     previewUrl: process.env.HUGGIES_PREVIEW_URL || null,
     learnMoreUrl: process.env.HUGGIES_LEARN_MORE_URL || "#",
     termsUrl: process.env.HUGGIES_TERMS_URL || "#",
-    pickFortune: (ids: FortuneId[]) =>
-      ids[Math.floor(Math.random() * ids.length)] ?? FORTUNE_IDS[0],
+    // ponytail: the pitch only has a "nang_dong" video, so the fortune is
+    // pinned instead of drawn. Restore the draw once the other clips exist.
+    pickFortune: () => "nang_dong",
     voucherCode: envStr("HUGGIES_VOUCHER_CODE") || "HUGGIES-TET-DEMO",
     voucherUrl: envStr("HUGGIES_VOUCHER_URL") || null,
     shopUrl:
