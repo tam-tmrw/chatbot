@@ -1,5 +1,4 @@
 import { getLlmProvider } from "@/lib/llm";
-import type { GuideDeps } from "@/lib/huggies/agent";
 import { extractContextFrom, extractFields } from "@/lib/huggies/ai";
 import type { FortuneId } from "@/lib/huggies/fortunes";
 import { FORTUNE_IDS } from "@/lib/huggies/fortunes";
@@ -66,14 +65,5 @@ export function huggiesDeps(ai: boolean): MachineDeps {
           );
         }
       : undefined,
-  };
-}
-
-export function huggiesGuideDeps(): GuideDeps {
-  const base = huggiesDeps(false);
-  return {
-    ...base,
-    guideTimeoutMs: Number(process.env.HUGGIES_GUIDE_TIMEOUT_MS ?? 5000),
-    guideChat: (messages) => getLlmProvider().chat(messages),
   };
 }

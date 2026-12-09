@@ -46,7 +46,7 @@ describe("huggies API", () => {
     process.env.HUGGIES_TERMS_VERSION = "huggies-video-2026-11";
   });
 
-  it("creates a guide/messenger session with forced success scenario", async () => {
+  it("session forces flow mode even if guide requested", async () => {
     const res = await createSession(
       authed("http://localhost/api/huggies/session", {
         channel: "messenger",
@@ -56,14 +56,14 @@ describe("huggies API", () => {
     );
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.mode).toBe("guide");
+    expect(body.mode).toBe("flow");
     expect(body.channel).toBe("messenger");
     expect(body.sessionId).toBeTruthy();
     expect(body.step).toBe("welcome");
     expect(getHuggiesSession(body.sessionId)?.scenario).toBe("success");
   });
 
-  it("routes guide mode and rejects early photo", async () => {
+  it("flow mode rejects early photo without rekognition", async () => {
     const created = await createSession(
       authed("http://localhost/api/huggies/session", { mode: "guide", channel: "zalo" }),
     );
@@ -83,7 +83,7 @@ describe("huggies API", () => {
     const body = await photo.json();
     const { detectFaceFacts } = await import("@/lib/huggies/rekognition");
     expect(detectFaceFacts).not.toHaveBeenCalled();
-    expect(body.mode).toBe("guide");
+    expect(body.mode).toBe("flow");
     expect(body.step).not.toBe("confirm");
     expect(body.messages.join(" ")).toMatch(/trước|thông tin|điều khoản/i);
   });
