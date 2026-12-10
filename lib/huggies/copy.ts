@@ -108,7 +108,7 @@ export function promptFor(
       }
       return surface(
         ch,
-        "Xin chào ba mẹ! Mình là trợ lý Huggies — mình sẽ hỏi vài thông tin ngắn rồi cùng tạo video nhảy đáng yêu cho bé nhé.",
+        "Xin chào ba mẹ! Mình là trợ lý Huggies — mình sẽ hỏi vài thông tin để khai quẻ cùng thầy Dê, tạo video Tết đáng yêu cho bé nhé.",
         [{ id: "start", label: withIcon("✨", "Bắt đầu") }],
       );
     case "consent":
@@ -123,7 +123,7 @@ export function promptFor(
       );
     case "baby_name":
       return {
-        text: "Bé nhà mình tên gì ạ?\nBa mẹ gõ tên thường gọi giúp mình nhé — ví dụ: Bin, Bé Na, Minh Anh.",
+        text: "Bé yêu nhận quẻ tên gì ạ?\nBa mẹ gõ tên thường gọi của bé yêu giúp mình nhé — ví dụ: Bin, Bé Na, Minh Anh.",
         buttons: [],
       };
     case "phone":

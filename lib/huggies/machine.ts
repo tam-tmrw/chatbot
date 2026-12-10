@@ -568,7 +568,7 @@ export function settle(inputSession: Session, deps: MachineDeps): TurnResult {
   session.step = "result";
   return view(session, {
     messages: [
-      `🎉 Xong rồi ạ! Quẻ của bé ${name}: ${card.label}\n${card.blessing}\nBa mẹ xem video bên dưới nhé.`,
+      `🎉 Nhận quẻ nào! Quẻ của bé ${name}: ${card.label}\n${card.blessing}\nBa mẹ xem video khai quẻ bên dưới nhé.`,
     ],
   }, deps.termsUrl);
 }

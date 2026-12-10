@@ -8,9 +8,9 @@ const GENDER_LABEL = { boy: "Bé trai", girl: "Bé gái", unspecified: "Không n
 export function consentPrompt(termsUrl: string): string {
   const url = termsUrl.trim() || "#";
   return [
-    "📄 Trước khi bắt đầu, mình cần ba mẹ đồng ý Điều khoản sử dụng ảnh để tạo video nhé (ảnh chỉ dùng cho mục đích này). SĐT sẽ dùng để liên hệ gửi ưu đãi dùng thử theo điều khoản.",
+    "📄 Trước khi khai quẻ, mình cần ba mẹ đồng ý Điều khoản sử dụng ảnh để tạo video nhé (ảnh chỉ dùng cho mục đích này). SĐT sẽ dùng để liên hệ gửi ưu đãi dùng thử theo điều khoản.",
     `🔗 Điều khoản: ${url}`,
-    "✅ Ba mẹ trả lời “đồng ý” để tiếp tục, hoặc “không đồng ý” nếu muốn dừng ạ.",
+    "✅ Ba mẹ trả lời “đồng ý” để gieo quẻ nhé.",
   ].join("\n");
 }
 
