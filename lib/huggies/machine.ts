@@ -3,6 +3,7 @@ import { ackFor, gentleHint, promptFor, qcUserCopy } from "@/lib/huggies/copy";
 import type { FortuneId } from "@/lib/huggies/fortunes";
 import { FORTUNE_IDS, fortuneById } from "@/lib/huggies/fortunes";
 import { parseGenderInput } from "@/lib/huggies/gender";
+import { pairById } from "@/lib/huggies/pairs";
 import type {
   DemoChannel,
   DemoMode,
@@ -214,9 +215,11 @@ export function startVideoJob(session: Session, deps: MachineDeps): TurnResult {
       readyAt: deps.now() + deps.delayMs,
       announced: false,
       genderSnap: session.fields.gender,
+      pairId: session.fields.pairId ?? null,
     };
   } else {
     session.job.genderSnap = session.fields.gender;
+    session.job.pairId = session.fields.pairId ?? null;
   }
   session.step = "processing";
   session.editMenu = false;
@@ -331,6 +334,7 @@ function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): Turn
       }
       {
         const from = session.step;
+        if (session.fields.gender !== gender) session.fields.pairId = null;
         session.fields.gender = gender;
         go(session, "photo");
         return av(session, from);
@@ -356,6 +360,9 @@ function applyRigid(session: Session, input: TurnInput, deps: MachineDeps): Turn
         return failPhoto(session, reason);
       }
       session.fields.photoOk = true;
+      const paired = input.pairId ? pairById(input.pairId) : null;
+      session.fields.pairId =
+        paired && paired.gender === session.fields.gender ? paired.id : null;
       go(session, "confirm");
       return v(session);
     }
@@ -545,11 +552,16 @@ export function settle(inputSession: Session, deps: MachineDeps): TurnResult {
   }
   const gender = session.job.genderSnap ?? session.fields.gender;
   const pool = videoPoolForGender(gender, deps);
+  const paired = session.job.pairId ? pairById(session.job.pairId) : null;
+  const pairedVideo =
+    paired && (gender === "boy" || gender === "girl") && paired.gender === gender
+      ? paired.video
+      : null;
   session.job.fortuneId = deps.pickFortune(FORTUNE_IDS);
   const card = fortuneById(session.job.fortuneId);
   session.job.templateId = `tpl_${session.job.fortuneId}_v1`;
   const name = session.fields.babyName ?? "";
-  if (pool.length === 0) {
+  if (!pairedVideo && pool.length === 0) {
     session.job.videoUrl = null;
     session.job.previewUrl = deps.previewUrl;
     session.job.status = "done";
@@ -561,7 +573,7 @@ export function settle(inputSession: Session, deps: MachineDeps): TurnResult {
       ],
     }, deps.termsUrl);
   }
-  session.job.videoUrl = deps.pickVideo(pool);
+  session.job.videoUrl = pairedVideo ?? deps.pickVideo(pool);
   session.job.previewUrl = deps.previewUrl;
   session.job.status = "done";
   session.job.errorCode = null;

@@ -23,6 +23,7 @@ export async function POST(req: Request) {
     buttonId?: string;
     imageBase64?: string;
     mime?: string;
+    pairId?: string;
   };
   const current = body.sessionId ? getHuggiesSession(body.sessionId) : undefined;
   if (!current) return Response.json({ error: "Not found" }, { status: 404 });
@@ -64,6 +65,7 @@ export async function POST(req: Request) {
     type: body.type ?? "text",
     text: body.text,
     buttonId: body.buttonId,
+    pairId: body.pairId,
     qc,
   } satisfies TurnInput;
   const result = await applyTurn(current, turnInput, huggiesDeps(current.ai));

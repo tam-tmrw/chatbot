@@ -68,6 +68,8 @@ export type Fields = {
   phone: string | null;
   gender: Gender | null;
   photoOk: boolean;
+  /** Demo pair chosen with the photo. settle plays this row's video. */
+  pairId?: string | null;
 };
 
 export type Job = {
@@ -82,6 +84,8 @@ export type Job = {
   announced: boolean;
   /** Gender frozen at confirm — settle picks boy/girl pool from this. */
   genderSnap?: Gender | null;
+  /** Copied from fields at confirm. Wins over the random pool when it matches genderSnap. */
+  pairId?: string | null;
   fortuneId?: FortuneId | null;
 };
 
@@ -111,6 +115,8 @@ export type TurnInput = {
   type: "text" | "button" | "image";
   text?: string;
   buttonId?: string;
+  /** Id from lib/huggies/pairs.ts, sent with the demo photo. */
+  pairId?: string;
   qc?: QcOutcome;
 };
 

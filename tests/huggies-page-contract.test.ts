@@ -25,7 +25,9 @@ describe("huggies page contract", () => {
     const chat = readFileSync("app/huggies/HuggiesChat.tsx", "utf8");
     const route = readFileSync("app/api/huggies/message/route.ts", "utf8");
     expect(chat).toMatch(/onClick=\{\(\) => void sendDemoPhoto\(\)\}/);
-    expect(chat).toMatch(/gender === "girl" \? DEMO_PHOTOS\.girl : DEMO_PHOTOS\.boy/);
+    expect(chat).toMatch(/pickDemoPair\(gender === "girl" \? "girl" : "boy"\)/);
+    expect(chat).toContain("pairId");
+    expect(route).toMatch(/pairId: body\.pairId/);
     expect(route).toMatch(/gender: result\.session\.fields\.gender/);
     expect(existsSync("public/huggies/demo-baby-boy.jpg")).toBe(true);
     expect(existsSync("public/huggies/demo-baby-girl.jpg")).toBe(true);

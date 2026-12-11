@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { pickDemoPair } from "@/lib/huggies/pairs";
 
 type Btn = { id: string; label: string };
 type Bubble = {
@@ -13,11 +14,6 @@ type Bubble = {
 type Job = { videoUrl?: string | null; previewUrl?: string | null };
 type DemoChannel = "zalo" | "messenger";
 type Gender = "boy" | "girl" | null;
-
-const DEMO_PHOTOS = {
-  boy: "/huggies/demo-baby-boy.jpg",
-  girl: "/huggies/demo-baby-girl.jpg",
-} as const;
 
 const CHANNEL_LABELS: Record<DemoChannel, string> = {
   zalo: "Zalo",
@@ -245,7 +241,7 @@ export function HuggiesChat() {
     applyPayload(await res.json(), user);
   }
 
-  function pickFile(file: File) {
+  function pickFile(file: File, pairId?: string) {
     if (step !== "photo") return;
     const imageUrl = URL.createObjectURL(file);
     urls.current.push(imageUrl);
@@ -254,26 +250,28 @@ export function HuggiesChat() {
       const raw = String(reader.result ?? "");
       const imageBase64 = raw.slice(raw.indexOf(",") + 1);
       void send(
-        { type: "image", mime: file.type, imageBase64 },
+        { type: "image", mime: file.type, imageBase64, pairId },
         { role: "user", text: "", imageUrl },
       );
     };
     reader.readAsDataURL(file);
   }
 
-  // ponytail: pitch hotfix — the camera sends a bundled photo matching the
-  // chosen gender instead of opening the OS picker, so a demo never stalls on
-  // file selection. Upgrade path: restore the <input type="file"> afterwards.
+  // ponytail: pitch hotfix — the camera sends a catalog pair (photo + its video)
+  // instead of opening the OS picker. Add rows in lib/huggies/pairs.ts.
   async function sendDemoPhoto() {
     if (step !== "photo" || busy) return;
-    const url = gender === "girl" ? DEMO_PHOTOS.girl : DEMO_PHOTOS.boy;
-    const res = await fetch(url);
+    const pair = pickDemoPair(gender === "girl" ? "girl" : "boy");
+    const res = await fetch(pair.photo);
     if (!res.ok) {
       setError("Không tải được ảnh demo");
       return;
     }
     const blob = await res.blob();
-    pickFile(new File([blob], url.split("/").pop() ?? "demo.jpg", { type: "image/jpeg" }));
+    pickFile(
+      new File([blob], pair.photo.split("/").pop() ?? "demo.jpg", { type: "image/jpeg" }),
+      pair.id,
+    );
   }
 
   const lastConfirm = [...bubbles]
