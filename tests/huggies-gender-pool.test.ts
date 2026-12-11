@@ -12,6 +12,7 @@ import {
   settle,
   videoPoolForGender,
 } from "@/lib/huggies/machine";
+import { pairById } from "@/lib/huggies/pairs";
 
 config({ path: ".env" });
 
@@ -63,5 +64,43 @@ describe("gender video pool", () => {
     expect(done.session.job?.videoUrl).toBe("https://s3.example/girl.mp4");
     expect(done.session.job?.fortuneId).toBeTruthy();
     expect(done.messages.join("\n")).toMatch(/Quẻ/);
+  });
+
+  it("settle plays the paired video and ignores a pair of the other gender", async () => {
+    const deps = {
+      ...huggiesDeps(false),
+      now: () => 1_700_000_000_000,
+      delayMs: 0,
+      videoUrls: ["https://s3.example/fallback.mp4"],
+      videoUrlsBoy: ["https://s3.example/boy.mp4"],
+      videoUrlsGirl: ["https://s3.example/girl.mp4"],
+      pickVideo: (urls: string[]) => urls[0],
+    };
+    const ready = freshSession({ id: "g-pair", mode: "flow", termsVersion: "t" });
+    ready.fields = {
+      ...ready.fields,
+      consent: true,
+      consentAt: "t",
+      babyName: "Na",
+      phone: "0901234567",
+      gender: "girl",
+      photoOk: true,
+      pairId: "girl-1",
+    };
+    ready.step = "confirm";
+    const started = await applyTurn(ready, { type: "text", text: "1" }, deps);
+    expect(started.session.job?.pairId).toBe("girl-1");
+    const done = settle(started.session, { ...deps, now: () => 1_700_000_000_000 + 1 });
+    expect(done.session.job?.videoUrl).toBe(pairById("girl-1")?.video);
+
+    const crossed = freshSession({ id: "g-cross", mode: "flow", termsVersion: "t" });
+    crossed.fields = { ...ready.fields, pairId: "boy-1" };
+    crossed.step = "confirm";
+    const startedCross = await applyTurn(crossed, { type: "text", text: "1" }, deps);
+    const crossedDone = settle(startedCross.session, {
+      ...deps,
+      now: () => 1_700_000_000_000 + 1,
+    });
+    expect(crossedDone.session.job?.videoUrl).toBe("https://s3.example/girl.mp4");
   });
 });
